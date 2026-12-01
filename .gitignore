@@ -5,4 +5,6 @@ __pycache__/
 .pytest_cache/
 data/*.db
 izler/
-evals/sonuclar/*_llm.json
+
+# Teşhis çıktıları (geçici)
+tani*_cikti.txt
