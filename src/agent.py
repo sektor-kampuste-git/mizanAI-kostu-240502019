@@ -139,8 +139,11 @@ def deterministik_ozet(arac: str, s: dict[str, Any]) -> str:
             metin += (f" Ay henüz bitmedi: ilk {d['gun_sayisi']} günü karşılaştırınca {tl(d['bu_ay_tl'])} ile "
                       f"geçen ayın aynı dönemine ({tl(d['onceki_ay_ayni_donem_tl'])}) göre {tl(d['fark_mutlak_tl'])} "
                       f"{kelime}.")
-        if s.get("en_cok_artan_kategori"):
-            metin += f" En çok artan kategori: {s['en_cok_artan_kategori']}."
+        # Ay bitmediyse "en çok artan kategori" de aynı dönemden alınır; metnin geri kalanı da öyle.
+        artan = (s["ayni_donem"].get("en_cok_artan_kategori") if not s.get("ay_tamamlandi") and s.get("ayni_donem")
+                 else s.get("en_cok_artan_kategori"))
+        if artan:
+            metin += f" En çok artan kategori: {artan}."
         return metin
     if arac == "get_monthly_category_total":
         ad = "gider" if s["tur"] == "gider" else "gelir"
@@ -198,6 +201,40 @@ def _iz_yaz(iz: dict[str, Any]) -> None:
     Path(yol).parent.mkdir(parents=True, exist_ok=True)
     with open(yol, "a", encoding="utf-8") as f:
         f.write(json.dumps(iz, ensure_ascii=False, default=str) + "\n")
+
+
+def _ek_alanlar(nesne: Any) -> dict[str, Any]:
+    """Bir SDK nesnesindeki şema dışı (sağlayıcıya özel) alanları sözlük olarak döndürür.
+
+    OpenAI SDK'sı tanımadığı alanları Pydantic'in `model_extra` sözlüğünde saklar; ham sözlük
+    gelirse de aynı şekilde çalışır.
+    """
+    if isinstance(nesne, dict):
+        bilinen = {"id", "type", "function", "index", "role", "content", "tool_calls"}
+        return {k: v for k, v in nesne.items() if k not in bilinen}
+    ek = getattr(nesne, "model_extra", None)
+    return dict(ek) if ek else {}
+
+
+def _assistant_mesaji(mesaj: Any, arac_cagrilari: list[Any]) -> dict[str, Any]:
+    """Modelin araç çağıran mesajını, geçmişe eklenecek sözlüğe çevirir.
+
+    Sağlayıcıya özel ek alanlar korunur. Gemini 3 ailesi araç çağrısından önce bir "düşünme" adımı
+    yapar, bunu imzalar ve imzayı `extra_content.google.thought_signature` alanına koyar; bir sonraki
+    istekte imza aynen geri gönderilmezse 400 INVALID_ARGUMENT döner. Mesajı yalnızca ad+argümanla
+    yeniden kurmak bu alanı düşürür. Paralel çağrılarda imzayı genelde yalnızca ilk çağrı taşır,
+    bu yüzden her çağrının kendi ek alanları kopyalanır — ilk imza hepsine dağıtılmaz.
+    """
+    cagrilar: list[dict[str, Any]] = []
+    for tc in arac_cagrilari:
+        kayit: dict[str, Any] = {
+            "id": tc.id, "type": "function",
+            "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"},
+        }
+        kayit.update(_ek_alanlar(tc))
+        cagrilar.append(kayit)
+    return {"role": "assistant", "content": mesaj.content or "", "tool_calls": cagrilar,
+            **_ek_alanlar(mesaj)}
 
 
 def _yedek_cevap(soru: str, kayitlar: list[AracKaydi], sebep: str, uyarilar: list[str]) -> FinansalAnalizCevabi:
@@ -296,10 +333,7 @@ async def analiz_et(soru: str, df: pd.DataFrame, istemci: LLMIstemcisi, model: s
         iz["olaylar"].append({"olay": "model", "adim": butce.adim, **butce.ozet()})
 
         if arac_cagrilari and not son_adim:
-            mesajlar.append({"role": "assistant", "content": mesaj.content or "", "tool_calls": [
-                {"id": tc.id, "type": "function",
-                 "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
-                for tc in arac_cagrilari]})
+            mesajlar.append(_assistant_mesaji(mesaj, arac_cagrilari))
             for tc in arac_cagrilari:
                 try:
                     args = json.loads(tc.function.arguments or "{}")
@@ -337,8 +371,14 @@ def _nihai_cevap(soru: str, icerik: str, kayitlar: list[AracKaydi], uyarilar: li
     ozet = re.sub(r"</?arac_sonucu>", "", str(veri.get("ozet") or icerik)).strip()
     gecerli = [k for k in kayitlar if "hata" not in k.sonuc]
     gerekce = str(veri.get("gerekce") or "").strip()
-    if not gerekce and gecerli:
-        gerekce = f"Dayanak: {', '.join(dict.fromkeys(k.arac for k in gecerli))} araç sonuçları."
+    if gecerli:
+        if not gerekce:
+            gerekce = f"Dayanak: {', '.join(dict.fromkeys(k.arac for k in gecerli))} araç sonuçları."
+    else:
+        # Araç sonucu yoksa (selamlaşma, kapsam dışı sohbet, tüm araçlar hata verdi) gösterilecek somut
+        # dayanak da yoktur; modelin yazdığı gerekçe doğrulanamaz olduğu için kendi ifademizi koyarız.
+        # Aksi hâlde `gerekce_somut` doğrulayıcısı cevabı reddedip kullanıcıya "cevaplayamadım" dedirtiyordu.
+        gerekce = "Araç çağrısı gerekmedi; cevap kayıtlardaki hiçbir sayıya dayanmıyor."
     try:
         guven = float(veri.get("guven_skoru", 0.6))
     except (TypeError, ValueError):

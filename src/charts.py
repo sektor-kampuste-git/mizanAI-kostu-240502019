@@ -62,20 +62,29 @@ def karsilastirma_grafikleri(s: dict[str, Any]) -> list[go.Figure]:
     baslik = f"Toplam {'harcama' if s['tur'] == 'gider' else 'gelir'}: {_tl(abs(fark))} {yon}"
     figurler.append(_duzen(toplam, baslik, 120 + 55 * len(adlar)))
 
-    kat = sorted(s.get("kategori_farklari", []), key=lambda r: max(r["bu_ay_tl"], r["onceki_ay_tl"]), reverse=True)
+    # Ay bitmediyse kategori farkları da aynı gün aralığından alınır; yarım ayı geçen ayın tamamıyla
+    # kıyaslamak kategori bazında yanıltıcı olur (üstteki toplam grafiği de aynı dönemi gösteriyor).
+    d = s.get("ayni_donem")
+    kaynak = (d or s).get("kategori_farklari", [])
+    onceki_etiket = (f"{s['onceki_ay_etiketi']} (ilk {d['gun_sayisi']} gün)" if d else s["onceki_ay_etiketi"])
+    bu_etiket = (f"{s['ay_etiketi']} (ilk {d['gun_sayisi']} gün)" if d else s["ay_etiketi"])
+    baslik = ("Kategori bazında karşılaştırma" if not d else
+              f"Kategori bazında karşılaştırma · ilk {d['gun_sayisi']} gün")
+
+    kat = sorted(kaynak, key=lambda r: max(r["bu_ay_tl"], r["onceki_ay_tl"]), reverse=True)
     if kat:
         kat = kat[:MAKS_KATEGORI][::-1]
         isimler = [r["kategori"] for r in kat]
         fig = go.Figure()
-        fig.add_bar(name=s["onceki_ay_etiketi"], y=isimler, x=[r["onceki_ay_tl"] for r in kat], orientation="h",
+        fig.add_bar(name=onceki_etiket, y=isimler, x=[r["onceki_ay_tl"] for r in kat], orientation="h",
                     marker={"color": GRI, "cornerradius": 4},
-                    hovertemplate="%{y}<br>" + s["onceki_ay_etiketi"] + ": %{x:,.2f} ₺<extra></extra>")
-        fig.add_bar(name=s["ay_etiketi"], y=isimler, x=[r["bu_ay_tl"] for r in kat], orientation="h",
+                    hovertemplate="%{y}<br>" + onceki_etiket + ": %{x:,.2f} ₺<extra></extra>")
+        fig.add_bar(name=bu_etiket, y=isimler, x=[r["bu_ay_tl"] for r in kat], orientation="h",
                     marker={"color": MAVI, "cornerradius": 4},
                     customdata=[[r["fark_tl"]] for r in kat],
-                    hovertemplate="%{y}<br>" + s["ay_etiketi"] + ": %{x:,.2f} ₺<br>Fark: %{customdata[0]:+,.2f} ₺"
+                    hovertemplate="%{y}<br>" + bu_etiket + ": %{x:,.2f} ₺<br>Fark: %{customdata[0]:+,.2f} ₺"
                                   "<extra></extra>")
-        figurler.append(_duzen(fig, "Kategori bazında karşılaştırma", 140 + 48 * len(kat)))
+        figurler.append(_duzen(fig, baslik, 140 + 48 * len(kat)))
     return figurler
 
 

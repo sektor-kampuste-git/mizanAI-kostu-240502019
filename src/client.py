@@ -31,6 +31,9 @@ class LLMAyarlari:
     girdi_fiyat: float = 0.10   # $ / 1M girdi token
     cikti_fiyat: float = 0.40   # $ / 1M çıktı token
     zaman_asimi_sn: float = 30.0
+    max_yeniden_deneme: int = 4
+    """429 (hız limiti) ve geçici ağ hatalarında SDK'nın üstel beklemeyle kaç kez yeniden deneyeceği.
+    Ücretsiz katmanların dakikalık limitleri düşük olduğu için varsayılan 4."""
 
     @property
     def saglayici(self) -> str:
@@ -58,6 +61,7 @@ def ayarlari_oku() -> LLMAyarlari:
         girdi_fiyat=float(os.getenv("GIRDI_FIYAT", "0.10")),
         cikti_fiyat=float(os.getenv("CIKTI_FIYAT", "0.40")),
         zaman_asimi_sn=float(os.getenv("LLM_TIMEOUT", "30")),
+        max_yeniden_deneme=int(os.getenv("LLM_MAX_RETRIES", "4")),
     )
 
 
@@ -74,4 +78,4 @@ def istemci_olustur(ayarlar: LLMAyarlari | None = None) -> AsyncOpenAI:
     """Ayarlardan bir AsyncOpenAI istemcisi üretir. Sağlayıcı değiştirmek için kod değil .env değişir."""
     ayarlar = ayarlar or ayarlari_oku()
     return AsyncOpenAI(base_url=ayarlar.base_url, api_key=ayarlar.api_key, timeout=ayarlar.zaman_asimi_sn,
-                       max_retries=1)
+                       max_retries=ayarlar.max_yeniden_deneme)

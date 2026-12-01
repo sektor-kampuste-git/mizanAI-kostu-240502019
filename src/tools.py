@@ -100,6 +100,19 @@ def _tur_dogrula(tur: str) -> str:
 
 
 # ----------------------------------------------------------------- araçlar
+def _kategori_farklari(bu: pd.DataFrame, onceki: pd.DataFrame) -> list[dict[str, Any]]:
+    """İki dönemin kategori bazında toplamlarını ve farklarını, fark büyüklüğüne göre sıralı döndürür."""
+    kat_bu = bu.groupby("kategori")["tutar"].sum() if not bu.empty else pd.Series(dtype=float)
+    kat_on = onceki.groupby("kategori")["tutar"].sum() if not onceki.empty else pd.Series(dtype=float)
+    satirlar = []
+    for k in sorted(set(kat_bu.index) | set(kat_on.index)):
+        b, o = float(kat_bu.get(k, 0.0)), float(kat_on.get(k, 0.0))
+        satirlar.append({"kategori": str(k), "bu_ay_tl": _tl(b), "onceki_ay_tl": _tl(o), "fark_tl": _tl(b - o),
+                         "fark_yuzde": _yuzde(b - o, o)})
+    satirlar.sort(key=lambda r: abs(r["fark_tl"]), reverse=True)
+    return satirlar
+
+
 def get_monthly_category_total(df: pd.DataFrame, ay: str = "bu_ay", kategori: str | None = None,
                                tur: str = "gider", bugun: date | None = None) -> dict[str, Any]:
     """Bir ayın (isteğe bağlı tek kategori için) toplam gider/gelirini ve işlem sayısını döndürür."""
@@ -142,15 +155,7 @@ def get_month_comparison(df: pd.DataFrame, ay: str = "bu_ay", karsilastirma_ay: 
     on_top = _tl(ön["tutar"].sum()) if not ön.empty else 0.0
     fark = _tl(bu_top - on_top)
 
-    kat_bu = bu.groupby("kategori")["tutar"].sum() if not bu.empty else pd.Series(dtype=float)
-    kat_on = ön.groupby("kategori")["tutar"].sum() if not ön.empty else pd.Series(dtype=float)
-    kategoriler = sorted(set(kat_bu.index) | set(kat_on.index))
-    kat_farklari = []
-    for k in kategoriler:
-        b, o = float(kat_bu.get(k, 0.0)), float(kat_on.get(k, 0.0))
-        kat_farklari.append({"kategori": k, "bu_ay_tl": _tl(b), "onceki_ay_tl": _tl(o), "fark_tl": _tl(b - o),
-                             "fark_yuzde": _yuzde(b - o, o)})
-    kat_farklari.sort(key=lambda r: abs(r["fark_tl"]), reverse=True)
+    kat_farklari = _kategori_farklari(bu, ön)
 
     sonuc: dict[str, Any] = {
         "ay": ay_k, "ay_etiketi": ay_etiketi(ay_k), "onceki_ay": onceki, "onceki_ay_etiketi": ay_etiketi(onceki),
@@ -171,10 +176,15 @@ def get_month_comparison(df: pd.DataFrame, ay: str = "bu_ay", karsilastirma_ay: 
         gun = bugun.day
         on_donem = ön[ön["tarih"].dt.day <= gun] if not ön.empty else ön
         on_donem_top = _tl(on_donem["tutar"].sum()) if not on_donem.empty else 0.0
+        # Kategori farkları da aynı gün aralığıyla hesaplanır: yarım ayı geçen ayın TAMAMIYLA kıyaslamak
+        # kategori bazında yanıltıcıdır (ör. "tedarik harcamam yarıya düştü" — oysa ay henüz bitmemiştir).
+        ayni_kat = _kategori_farklari(bu, on_donem)
         sonuc["ayni_donem"] = {
             "gun_sayisi": gun, "bu_ay_tl": bu_top, "onceki_ay_ayni_donem_tl": on_donem_top,
             "fark_tl": _tl(bu_top - on_donem_top), "fark_mutlak_tl": _tl(abs(bu_top - on_donem_top)),
             "fark_yuzde": _yuzde(bu_top - on_donem_top, on_donem_top),
+            "kategori_farklari": ayni_kat,
+            "en_cok_artan_kategori": next((r["kategori"] for r in ayni_kat if r["fark_tl"] > 0), None),
         }
     if on_top == 0:
         sonuc["uyari"] = f"{ay_etiketi(onceki)} için kayıt yok; yüzde değişim hesaplanamaz."
