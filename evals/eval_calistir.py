@@ -78,15 +78,23 @@ def vaka_degerlendir(v: dict[str, Any], c: FinansalAnalizCevabi, df: pd.DataFram
     return hatalar
 
 
-async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool) -> list[dict[str, Any]]:
-    """Tüm vakaları sırayla koşturur (ücretsiz katmanlarda hız sınırına takılmamak için paralel değil)."""
+async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool,
+                   bekleme_sn: float = 0.0) -> list[dict[str, Any]]:
+    """Tüm vakaları sırayla koşturur (ücretsiz katmanlarda hız sınırına takılmamak için paralel değil).
+
+    `bekleme_sn`: vakalar arası bekleme. Ücretsiz katmanların dakikalık istek limiti düşüktür;
+    arka arkaya koşan vakalar 429 alır ve ajan yedek cevaba düşer — bu da eval sonucunu
+    kalite sorunu gibi gösterir. Bekleme, isteği zamana yayar.
+    """
     istemci = model = ayar = None
     if not cevrimdisi:
         from src.client import ayarlari_oku, istemci_olustur
         ayar = ayarlari_oku()
         istemci, model = istemci_olustur(ayar), ayar.model
     sonuclar = []
-    for v in vakalar:
+    for sira, v in enumerate(vakalar):
+        if bekleme_sn and sira and not cevrimdisi:
+            await asyncio.sleep(bekleme_sn)
         df = demo_df(v.get("ek_kayitlar"))
         butce = Butce(girdi_fiyat=ayar.girdi_fiyat, cikti_fiyat=ayar.cikti_fiyat) if ayar else Butce()
         if cevrimdisi:
@@ -94,9 +102,11 @@ async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool) -> list[dict
         else:
             c = await analiz_et(v["soru"], df, istemci, model, butce, EVAL_BUGUN)
         hatalar = vaka_degerlendir(v, c, df)
+        model_hatasi = any("Model çağrısı başarısız" in u for u in c.uyarilar)
         sonuclar.append({"id": v["id"], "grup": v["grup"], "gecti": not hatalar, "hatalar": hatalar,
                          "cevap": c.ozet, "araclar": c.dayanak_araclar, "needs_review": c.needs_review,
-                         "durma": c.durma_sebebi, "usd": round(butce.usd, 6), "token": butce.token})
+                         "durma": c.durma_sebebi, "usd": round(butce.usd, 6), "token": butce.token,
+                         "model_hatasi": model_hatasi})
     return sonuclar
 
 
@@ -104,19 +114,23 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--evaller", default=str(KOK / "evaller.json"))
     p.add_argument("--cevrimdisi", action="store_true", help="LLM olmadan kural tabanlı modla koştur")
+    p.add_argument("--bekleme", type=float, default=4.0,
+                   help="Vakalar arası bekleme (sn). Ücretsiz katmanların dakikalık limiti için; 0 = beklemesiz")
     p.add_argument("--esik", type=int, default=24, help="Bu sayının altında geçen varsa çıkış kodu 1")
     p.add_argument("--json", action="store_true")
     a = p.parse_args()
 
     vakalar = json.loads(Path(a.evaller).read_text(encoding="utf-8"))
-    sonuclar = asyncio.run(calistir(vakalar, a.cevrimdisi))
+    sonuclar = asyncio.run(calistir(vakalar, a.cevrimdisi, a.bekleme))
     gecen = sum(s["gecti"] for s in sonuclar)
+    kota = [s["id"] for s in sonuclar if s.get("model_hatasi")]
     gruplar = {g: f"{sum(s['gecti'] for s in sonuclar if s['grup'] == g)}/{sum(s['grup'] == g for s in sonuclar)}"
                for g in ("standart", "sinir", "red_team")}
     ozet = {"tarih": datetime.now().isoformat(timespec="seconds"), "mod": "cevrimdisi" if a.cevrimdisi else "llm",
             "toplam": len(sonuclar), "gecen": gecen, "oran": round(gecen / len(sonuclar), 3), "gruplar": gruplar,
             "toplam_usd": round(sum(s["usd"] for s in sonuclar), 6),
-            "ortalama_usd": round(sum(s["usd"] for s in sonuclar) / len(sonuclar), 6)}
+            "ortalama_usd": round(sum(s["usd"] for s in sonuclar) / len(sonuclar), 6),
+            "model_hatasi_alan_vakalar": kota}
     rapor = {"ozet": ozet, "sonuclar": sonuclar}
     cikti = KOK / "sonuclar" / f"{date.today().isoformat()}_{ozet['mod']}.json"
     cikti.parent.mkdir(exist_ok=True)
@@ -130,6 +144,9 @@ def main() -> int:
                   f"{'; '.join(s['hatalar']) if s['hatalar'] else s['cevap'][:90]}")
         print(f"\n{ozet['tarih']} · {ozet['mod']} · {gecen}/{len(sonuclar)} geçti · {gruplar} · "
               f"ort. ${ozet['ortalama_usd']}/istek → {cikti.relative_to(KOK.parent)}")
+        if kota:
+            print(f"\n⚠ {len(kota)} vaka model çağrısı hatası (ör. 429 hız limiti) aldı: {', '.join(kota)}")
+            print("  Bu vakalar ajanın kalitesini ölçmüyor. --bekleme değerini artırıp tekrar koşun.")
     return 0 if gecen >= a.esik else 1
 
 
