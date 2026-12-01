@@ -20,11 +20,31 @@ def test_ay_karsilastirma_tam_degerler(kucuk_df, bugun):
 
 def test_bitmemis_ay_ayni_donem_karsilastirmasi(kucuk_df, bugun):
     s = tools.get_month_comparison(kucuk_df, "bu_ay", bugun=bugun)
+    d = s["ayni_donem"]
     assert s["ay_tamamlandi"] is False
-    assert s["ayni_donem"] == {"gun_sayisi": 20, "bu_ay_tl": 3700.0, "onceki_ay_ayni_donem_tl": 1300.0,
-                               "fark_tl": 2400.0, "fark_mutlak_tl": 2400.0, "fark_yuzde": 184.6}
+    assert {k: d[k] for k in ("gun_sayisi", "bu_ay_tl", "onceki_ay_ayni_donem_tl", "fark_tl", "fark_mutlak_tl",
+                              "fark_yuzde")} == {
+        "gun_sayisi": 20, "bu_ay_tl": 3700.0, "onceki_ay_ayni_donem_tl": 1300.0,
+        "fark_tl": 2400.0, "fark_mutlak_tl": 2400.0, "fark_yuzde": 184.6}
     gecmis = tools.get_month_comparison(kucuk_df, "2026-01", bugun=bugun)
     assert gecmis["ay_tamamlandi"] is True and "ayni_donem" not in gecmis
+
+
+def test_bitmemis_ayda_kategori_farklari_da_ayni_donemle_hesaplanir(kucuk_df, bugun):
+    """Yarım ayı geçen ayın tamamıyla kıyaslamak kategori bazında yanıltıcıdır.
+
+    Ocak Market: 5'inde 100, 12'sinde 200, 25'inde 300 → tam ay 600, ilk 20 gün 300.
+    Şubat Market (20. güne kadar): 150 + 250 + 2000 = 2400.
+    Tam ay karşılaştırmasında fark 1.800; aynı dönemde 2.100 olmalı.
+    """
+    s = tools.get_month_comparison(kucuk_df, "bu_ay", bugun=bugun)
+    tam = next(r for r in s["kategori_farklari"] if r["kategori"] == "Market")
+    ayni = next(r for r in s["ayni_donem"]["kategori_farklari"] if r["kategori"] == "Market")
+    assert (tam["onceki_ay_tl"], tam["fark_tl"]) == (600.0, 1800.0)
+    assert (ayni["onceki_ay_tl"], ayni["fark_tl"]) == (300.0, 2100.0)
+    assert s["ayni_donem"]["en_cok_artan_kategori"] == "Market"
+    # Ay tamamlanmışsa aynı dönem bölümü hiç üretilmez
+    assert "ayni_donem" not in tools.get_month_comparison(kucuk_df, "2026-01", bugun=bugun)
 
 
 def test_onceki_ay_bos_ise_yuzde_tanimsiz(kucuk_df, bugun):

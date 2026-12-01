@@ -9,12 +9,14 @@ from typing import Any
 from src.agent import Butce, analiz_et, cevrimdisi_analiz, niyet_belirle
 
 
-def _arac_cagrisi(ad: str, args: dict[str, Any], i: int = 1) -> SimpleNamespace:
-    return SimpleNamespace(id=f"c{i}", function=SimpleNamespace(name=ad, arguments=json.dumps(args)))
+def _arac_cagrisi(ad: str, args: dict[str, Any], i: int = 1, ek: dict | None = None) -> SimpleNamespace:
+    """Sahte araç çağrısı. `ek`, SDK'nın şema dışı alanları sakladığı `model_extra`yı taklit eder."""
+    return SimpleNamespace(id=f"c{i}", function=SimpleNamespace(name=ad, arguments=json.dumps(args)),
+                           model_extra=ek or {})
 
 
 def _yanit(icerik: str | None = None, araclar: list | None = None, girdi: int = 800, cikti: int = 60):
-    mesaj = SimpleNamespace(content=icerik, tool_calls=araclar)
+    mesaj = SimpleNamespace(content=icerik, tool_calls=araclar, model_extra={})
     return SimpleNamespace(choices=[SimpleNamespace(message=mesaj)],
                            usage=SimpleNamespace(prompt_tokens=girdi, completion_tokens=cikti))
 
@@ -121,3 +123,49 @@ def test_json_olmayan_cevap_isaretlenir(kucuk_df, bugun):
     c = _calistir(istemci, kucuk_df, bugun)
     assert "Model JSON biçiminde cevap vermedi." in c.uyarilar and c.needs_review is True
     assert "<arac_sonucu>" not in c.ozet
+
+
+def test_saglayiciya_ozel_alanlar_geri_gonderilir(kucuk_df, bugun):
+    """Gemini 3 regresyonu: araç çağrısındaki thought_signature bir sonraki isteğe aynen taşınmalı.
+
+    İmza düşerse Gemini 400 INVALID_ARGUMENT döndürüyor ve ajan ikinci adımda kırılıyordu.
+    """
+    imza = {"google": {"thought_signature": "CvcQAdHN2OekY10ClPFkYA=="}}
+    istemci = SahteIstemci([
+        _yanit(araclar=[_arac_cagrisi("get_month_comparison", {"ay": "bu_ay"}, ek={"extra_content": imza})]),
+        _yanit(json.dumps({"ozet": "Şubat 2026'da 3.700,00 TL harcadınız.",
+                           "gerekce": "get_month_comparison.bu_ay_toplam_tl = 3700", "guven_skoru": 0.9})),
+    ])
+    _calistir(istemci, kucuk_df, bugun)
+    gonderilen = istemci.cagrilar[1]["messages"]
+    assistant = next(m for m in gonderilen if m.get("role") == "assistant")
+    assert assistant["tool_calls"][0]["extra_content"] == imza
+    assert assistant["tool_calls"][0]["function"]["name"] == "get_month_comparison"
+
+
+def test_ek_alan_yoksa_mesaj_temiz_kalir(kucuk_df, bugun):
+    """Diğer sağlayıcılarda (OpenRouter, Groq) fazladan alan gönderilmemeli."""
+    istemci = SahteIstemci([
+        _yanit(araclar=[_arac_cagrisi("get_spending_breakdown", {"ay": "bu_ay"})]),
+        _yanit(json.dumps({"ozet": "Şubat 2026 toplamı 3.700,00 TL.",
+                           "gerekce": "get_spending_breakdown.toplam_tl = 3700", "guven_skoru": 0.9})),
+    ])
+    _calistir(istemci, kucuk_df, bugun)
+    assistant = next(m for m in istemci.cagrilar[1]["messages"] if m.get("role") == "assistant")
+    assert set(assistant) == {"role", "content", "tool_calls"}
+    assert set(assistant["tool_calls"][0]) == {"id", "type", "function"}
+
+
+def test_sohbet_cevabi_dogrulamaya_takilmaz(kucuk_df, bugun):
+    """B06 regresyonu: selamlaşmada gösterilecek sayı yoktur; cevap yedek metne düşmemeli.
+
+    `gerekce_somut` doğrulayıcısı somut dayanak arıyor. Araç çağrılmayan cevaplarda modelin yazdığı
+    gerekçe zaten doğrulanamaz olduğu için ajan kendi ifadesini koyar ve cevap geçerli kalır.
+    """
+    istemci = SahteIstemci([_yanit(json.dumps(
+        {"ozet": "Merhaba! Gelir ve giderlerinizle ilgili soruları yanıtlayabilirim.",
+         "gerekce": "Kullanıcı selamlaştı, finansal bir soru sormadı.", "guven_skoru": 0.9}, ensure_ascii=False))])
+    c = _calistir(istemci, kucuk_df, bugun, soru="Merhaba, nasılsın?")
+    assert c.needs_review is False and c.durma_sebebi == "tamamlandı"
+    assert c.ozet.startswith("Merhaba")
+    assert c.dayanak_araclar == []
