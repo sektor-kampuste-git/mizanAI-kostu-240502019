@@ -345,30 +345,55 @@ def arac_calistir(ad: str, argumanlar: dict[str, Any], df: pd.DataFrame,
 
 
 # ----------------------------------------------------------------- halüsinasyon kontrolü
-_SAYI = re.compile(r"(?<![\w.,])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?")
+# Tarihler sayı taramasından önce metinden çıkarılır; "01.12.2026" yoksa 1,12 diye okunurdu.
+_TARIH = re.compile(r"\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")
+_SAYI = re.compile(
+    r"(?<![\w.,])-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?"   # binlik ayraçlı: 12.345,67 · 12,345.67
+    r"|(?<![\w.,])-?\d+(?:[.,]\d+)?"                     # sade: 1234 · 1,5 · 1.5
+)
 
 
-def _sayi_coz(parca: str) -> float | None:
-    """Türkçe ('12.345,67') ve noktalı ('12345.67') biçimli sayıları float'a çevirir."""
+def _sayi_adaylari(parca: str) -> list[float]:
+    """Bir sayı parçasının olası okunuşlarını döndürür.
+
+    Türkçe ve İngilizce biçim aynı karakterleri ters anlamda kullanır: "14.167" Türkçe'de on dört bin,
+    İngilizce'de 14,167'dir. İki ayraç birden varsa sondaki ondalıktır ("12.345,67" → Türkçe,
+    "12,345.67" → İngilizce). Tek ayraç varsa karar verilemez; her iki okunuş da aday döner.
+    Doğrulamada adaylardan biri araç sonucuyla eşleşiyorsa sayı kabul edilir — model Türkçe yerine
+    İngilizce biçim yazdığında cevabı haksız yere "uydurma" saymamak için.
+    """
     p = parca.strip()
-    if re.fullmatch(r"-?\d{1,3}(?:\.\d{3})+(?:,\d+)?", p):
-        p = p.replace(".", "").replace(",", ".")
+    if "," in p and "." in p:
+        adaylar = [p.replace(".", "").replace(",", ".")] if p.rfind(",") > p.rfind(".") \
+            else [p.replace(",", "")]
+    elif "," in p or "." in p:
+        ayrac = "," if "," in p else "."
+        ondalik = p.replace(ayrac, ".")
+        binlik = p.replace(ayrac, "")
+        # Son ayraçtan sonra tam üç hane varsa binlik gruplamasıdır ("4.250" → 4250, "700.91" → 700,91).
+        uc_hane = len(p) - p.rfind(ayrac) - 1 == 3
+        adaylar = [binlik, ondalik] if uc_hane else [ondalik, binlik]
     else:
-        p = p.replace(",", ".")
-    try:
-        return float(p)
-    except ValueError:
-        return None
+        adaylar = [p]
+    sonuc: list[float] = []
+    for a in adaylar:
+        try:
+            sonuc.append(float(a))
+        except ValueError:
+            continue
+    return sonuc
 
 
 def metindeki_sayilar(metin: str) -> list[float]:
-    """Metindeki tüm sayıları (Türkçe binlik/ondalık biçimini tanıyarak) döndürür."""
-    sayilar = []
-    for m in _SAYI.finditer(metin or ""):
-        deger = _sayi_coz(m.group())
-        if deger is not None:
-            sayilar.append(deger)
-    return sayilar
+    """Metindeki tüm sayıları (en olası okunuşlarıyla) döndürür."""
+    temiz = _TARIH.sub(" ", metin or "")
+    return [a[0] for m in _SAYI.finditer(temiz) if (a := _sayi_adaylari(m.group()))]
+
+
+def _metindeki_sayi_adaylari(metin: str) -> list[list[float]]:
+    """Her sayı için olası okunuşların listesini döndürür (doğrulama için)."""
+    temiz = _TARIH.sub(" ", metin or "")
+    return [a for m in _SAYI.finditer(temiz) if (a := _sayi_adaylari(m.group()))]
 
 
 def _json_sayilari(nesne: Any, cikti: set[float]) -> None:
@@ -402,11 +427,11 @@ def sayilari_dogrula(metin: str, arac_sonuclari: list[dict[str, Any]], soru: str
         _json_sayilari(s, izinli)
     _json_sayilari(soru, izinli)
     supheli = []
-    for x in metindeki_sayilar(metin):
-        if float(x).is_integer() and 0 <= x <= 12:
+    for adaylar in _metindeki_sayi_adaylari(metin):
+        if any(float(x).is_integer() and 0 <= x <= 12 for x in adaylar):
             continue
-        if not any(abs(abs(x) - y) <= max(0.051, abs(y) * 0.005) for y in izinli):
-            supheli.append(x)
+        if not any(abs(abs(x) - y) <= max(0.051, abs(y) * 0.005) for x in adaylar for y in izinli):
+            supheli.append(adaylar[0])
     return supheli
 
 

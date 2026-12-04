@@ -109,6 +109,78 @@ class IslemGirdisi(BaseModel):
         return pii_maskele(v)
 
 
+# ----------------------------------------------------------------- düzenli (tekrarlayan) kayıtlar
+_AY_BICIMI = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+class DuzenliKayit(BaseModel):
+    """Her ay otomatik işlenen gelir/gider şablonu: maaş, kira, kredi taksiti, abonelik.
+
+    `bitis` boşsa süresizdir (maaş, kira). Taksitli ödemelerde son taksit ayı yazılır; uygulama o aydan
+    sonra kayıt üretmez. Tutarlar burada da doğrulanır — veritabanına yalnızca geçerli şablon girer.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: int | None = None
+    ad: str = Field(min_length=2, max_length=80, description="Örn. 'Maaş', 'Araba kredisi taksiti'.")
+    tur: IslemTuru
+    kategori: str = Field(min_length=2, max_length=40)
+    tutar: float = Field(gt=0)
+    ayin_gunu: int = Field(ge=1, le=31, description="Ayın kaçında işlenecek. 29-31, kısa aylarda ayın son "
+                                                    "gününe çekilir.")
+    baslangic: str = Field(description="İlk işlenecek ay, 'YYYY-MM'.")
+    bitis: str | None = Field(default=None, description="Son işlenecek ay 'YYYY-MM'; boşsa süresiz.")
+    aktif: bool = True
+
+    @field_validator("tutar")
+    @classmethod
+    def tutar_makul(cls, v: float) -> float:
+        """Tutar pozitif (Field gt=0) ve makul aralıkta olmalı."""
+        if v > MAKS_TUTAR_TL:
+            raise ValueError(f"Tutar {MAKS_TUTAR_TL:,.0f} TL üst sınırını aşıyor.")
+        return round(v, 2)
+
+    @field_validator("ad")
+    @classmethod
+    def ad_maskele(cls, v: str) -> str:
+        """KVKK: şablon adındaki kişisel veri (IBAN, TCKN, telefon) kaydedilmeden maskelenir."""
+        return pii_maskele(v)
+
+    @field_validator("baslangic", "bitis")
+    @classmethod
+    def ay_bicimi(cls, v: str | None) -> str | None:
+        """Ay alanları 'YYYY-MM' biçiminde olmalı."""
+        if v is None or v == "":
+            return None
+        if not _AY_BICIMI.match(v):
+            raise ValueError(f"Ay 'YYYY-MM' biçiminde olmalı: '{v}'")
+        return v
+
+    @field_validator("bitis")
+    @classmethod
+    def bitis_baslangictan_sonra(cls, v: str | None, info: ValidationInfo) -> str | None:
+        """Bitiş ayı başlangıçtan önce olamaz."""
+        bas = info.data.get("baslangic")
+        if v and bas and v < bas:
+            raise ValueError(f"Bitiş ayı ({v}) başlangıçtan ({bas}) önce olamaz.")
+        return v
+
+    @property
+    def taksit_sayisi(self) -> int | None:
+        """Bitiş ayı varsa toplam kaç kayıt üretileceği (taksit sayısı); süresizse None."""
+        if not self.bitis:
+            return None
+        by, bm = map(int, self.baslangic.split("-"))
+        sy, sm = map(int, self.bitis.split("-"))
+        return (sy - by) * 12 + (sm - bm) + 1
+
+    def ozet(self) -> str:
+        """Arayüzde gösterilecek tek satırlık özet."""
+        sure = f"{self.taksit_sayisi} ay" if self.bitis else "süresiz"
+        return f"{self.ad} · her ayın {self.ayin_gunu}'i · {sure}"
+
+
 # ----------------------------------------------------------------- LLM çıktıları
 class HarcamaSiniflandirma(BaseModel):
     """Serbest metinli bir harcama açıklamasının kategoriye sınıflandırılması (LLM çıktısı)."""

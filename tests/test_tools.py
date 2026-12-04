@@ -112,3 +112,28 @@ def test_sayi_dogrulama_uydurmayi_yakalar_yuvarlamaya_izin_verir(kucuk_df, bugun
     s = tools.get_month_comparison(kucuk_df, bugun=bugun)
     assert tools.sayilari_dogrula("Bu ay 3.700,00 TL harcadınız, %131 artış, fark 2.100 TL.", [s]) == []
     assert tools.sayilari_dogrula("Bu ay 4.250 TL harcadınız.", [s]) == [4250.0]
+
+
+@pytest.mark.parametrize("metin", [
+    "ilk 4 gününde geçen ayın aynı dönemine göre 14,167.95 TL (%54.8) daha fazla",   # İngilizce biçim
+    "ilk 4 gününde geçen ayın aynı dönemine göre 14.167,95 TL (%54,8) daha fazla",   # Türkçe biçim
+    "fark 14167.95 TL, oran %54.8",                                                   # ayraçsız
+])
+def test_sayi_dogrulama_her_iki_biçimi_kabul_eder(metin):
+    """Regresyon: model İngilizce sayı biçimi yazınca doğru cevaplar 'uydurma' diye işaretleniyordu.
+
+    '14,167.95' eskiden 14.167 ve 95 diye iki ayrı sayıya bölünüyor, araç sonucunda bulunamıyor ve
+    needs_review=True tetikliyordu.
+    """
+    arac = [{"fark_tl": 14167.95, "fark_yuzde": 54.8}]
+    assert tools.sayilari_dogrula(metin, arac) == []
+
+
+def test_tarihler_sayi_sanilmaz():
+    """'01.12.2026' tarihi 1,12 diye okunup uydurma sayı sayılmamalı."""
+    assert tools.sayilari_dogrula("01.12.2026 tarihli 4.850,00 TL harcama", [{"tutar_tl": 4850.0}]) == []
+
+
+def test_uydurma_sayi_hala_yakalanir():
+    """Biçim esnekliği, gerçek halüsinasyonu gizlememeli."""
+    assert tools.sayilari_dogrula("bu ay 98.765,43 TL harcadınız", [{"toplam_tl": 4850.0}]) == [98765.43]

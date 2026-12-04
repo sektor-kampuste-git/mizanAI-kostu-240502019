@@ -35,3 +35,49 @@ def test_her_arac_turu_icin_grafik_ve_hata_durumu(kucuk_df, bugun):
     for fn in (tools.get_spending_breakdown, tools.get_cashflow_summary, tools.get_top_anomalies):
         assert len(grafikleri_olustur(fn(kucuk_df, "bu_ay", bugun=bugun))) == 1
     assert grafikleri_olustur({"hata": "x"}) == [] and grafikleri_olustur(None) == []
+
+
+def test_negatif_tasarruf_orani_isaretini_korur():
+    """Regresyon: gelirden fazla harcanan ayda oran pozitif gibi görünüyordu (abs() işareti yutuyordu)."""
+    from src.agent import deterministik_ozet, yuzde_isaretli
+    assert yuzde_isaretli(-190.4) == "-%190,4"
+    metin = deterministik_ozet("get_cashflow_summary", {
+        "ay_etiketi": "Aralık 2026", "gelir_tl": 10033.0, "gider_tl": 29150.0, "net_tl": -19117.0,
+        "tasarruf_orani_yuzde": -190.5})
+    assert "-%190,5" in metin and "gelirinizden fazla harcadığınız" in metin
+
+
+def test_dagilim_grafiginde_etiketler_tasmaz(kucuk_df, bugun):
+    """En uzun çubuğun ucundaki '15.000 ₺ · %52' etiketi grafik alanının dışına çıkmamalı."""
+    from src import tools
+    from src.charts import dagilim_grafigi
+    s = tools.get_spending_breakdown(kucuk_df, "bu_ay", bugun=bugun)
+    fig = dagilim_grafigi(s)
+    en_buyuk = max(k["toplam_tl"] for k in s["kategoriler"])
+    assert fig.layout.xaxis.range[1] > en_buyuk * 1.2
+
+
+def test_nakit_akisi_ekseni_turkce(kucuk_df, bugun):
+    """Plotly varsayılanı 'Dec 1' basıyordu; eksen Türkçe olmalı."""
+    from src import tools
+    from src.charts import nakit_akisi_grafigi
+    fig = nakit_akisi_grafigi(tools.get_cashflow_summary(kucuk_df, "bu_ay", bugun=bugun))
+    assert list(fig.data[0].x)[0].endswith("Şub")
+
+
+def test_tema_renkleri_currentcolor_uzerinden_turer():
+    """Regresyon: tema iki ayrı yerden (CSS medya sorgusu / Streamlit ayarı) seçilince ayrışıyor ve
+    koyu kart üzerinde koyu yazı kalıyordu.
+
+    Artık yüzey, kenarlık ve soluk metin renkleri o anki yazı renginden türetiliyor; ana metin rengi
+    hiç verilmiyor, miras alınıyor. Böylece hangi tema çizilirse çizilsin bileşenler uyuyor.
+    """
+    from src import arayuz
+    css = arayuz.CSS
+    assert "prefers-color-scheme" not in css          # OS tercihine bakan kural kalmamalı
+    for degisken in ("--mz-yuzey:", "--mz-kenar:", "--mz-soluk:"):
+        satir = css[css.index(degisken):css.index(degisken) + 90]
+        assert "currentColor" in satir, f"{degisken} mutlak renk kullanıyor"
+    # Kart değerine sabit bir renk verilmemeli; Streamlit'in metin rengini miras almalı
+    kart = css[css.index(".mz-kart-deger"):css.index(".mz-kart-alt")]
+    assert "color:" not in kart
