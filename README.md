@@ -3,8 +3,10 @@
 Günlük gelir/giderlerinizi kaydedin, sonra Türkçe sorun: **"Bu ay geçen aydan kaç lira fazla harcadım?"**
 MizanAI farkı deterministik Python/Pandas araçlarıyla hesaplar, grafiğini çizer ve dil modeliyle Türkçe açıklar.
 
+- **Demo:** _<Streamlit Cloud URL'si buraya>_ · **Video (≤2 dk):** _<link>_
 - Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026 — final projesi
 
+![Soru-cevap ekranı](docs/ekran_soru_cevap.png)
 
 ## Problem ve kullanıcı
 Bireyler ve küçük işletmeler harcamalarını tutsa bile "bu ay neden daha fazla harcadım?" sorusunu cevaplamak için
@@ -14,7 +16,8 @@ ayla kıyaslamak yerine geçen ayın aynı günleriyle de karşılaştırır.
 
 ## Mimari
 ```
- Streamlit (app.py) ── kayıt formu ──► src/db.py (SQLite) ──► pandas.DataFrame
+ Streamlit (app.py) ── kayıt formu ──────────► src/db.py (SQLite) ──► pandas.DataFrame
+        │              düzenli şablon ──► otomatik işleme (idempotent, vadesi gelenler)
         │                                                        │
         └── soru ──► src/agent.py ──► KVKK maske + kapsam/injection filtresi (LLM'siz)
                          │  ≤4 adım · ≤$0.005 · ≤20k token · ≤60 sn
@@ -26,12 +29,29 @@ ayla kıyaslamak yerine geçen ayın aynı günleriyle de karşılaştırır.
 ```
 | Dosya | Rol |
 |---|---|
-| `src/schemas.py` | `IslemGirdisi`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; 6 doğrulayıcı |
+| `src/schemas.py` | `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; 10 doğrulayıcı |
 | `src/tools.py` | `get_month_comparison`, `get_monthly_category_total`, `get_spending_breakdown`, `get_top_anomalies`, `get_cashflow_summary` + `sayilari_dogrula` |
-| `src/db.py` | SQLite şeması, ekleme/silme, seed'li sentetik demo verisi |
+| `src/db.py` | SQLite şeması ve sürüm geçişi, ekleme/silme, **düzenli kayıt şablonları ve otomatik işleme**, KVKK dışa aktarma, seed'li sentetik demo verisi |
 | `src/agent.py` | Bütçeli araç döngüsü, yedek (deterministik) cevap, çevrimdışı mod |
 | `src/guvenlik.py` | TCKN (algoritmik)/IBAN/kart/telefon/e-posta/ad-soyad maskeleme, kapsam ve injection kuralları |
 | `src/charts.py` | Plotly grafikleri |
+| `src/arayuz.py` | Arayüzün görsel katmanı: CSS tasarım sistemi, başlık çubuğu, gösterge kartları, boş durumlar |
+| `.streamlit/config.toml` | Tema (grafiklerle aynı renk paleti) |
+
+## Özellikler
+- **Günlük kayıt** — gelir/gider girişi, kategori, serbest metin açıklama (KVKK maskelemeli).
+- **Düzenli kayıtlar** — maaş, kira, abonelik ve kredi taksiti gibi her ay tekrarlayan kalemler bir kez
+  tanımlanır; uygulama vadesi geldikçe işlemlere otomatik ekler. Taksitlerde son ay yazılır, o aydan sonra
+  ekleme durur ve "6/12 taksit işlendi" diye ilerleme gösterilir. Şablon duraklatılabilir; silindiğinde
+  geçmişte üretilmiş ödemeler korunur (gerçekten yapılmış işlemler).
+  Otomatik işleme **idempotenttir**: `(duzenli_id, donem)` üzerindeki tekil indeks sayesinde uygulama her
+  açıldığında güvenle çalışır, kopya satır üretmez. Ayın 29-31'i seçilirse kısa aylarda son güne çekilir.
+- **Doğal dil soruları** — "bu ay geçen aydan ne kadar fazla harcadım?" → deterministik hesap + grafik + Türkçe açıklama.
+- **Gizlilik sekmesi** — aydınlatma metni, verileri JSON olarak indirme, tamamını silme.
+- **Arayüz** — beş sekme (Özet · Kayıtlar · Düzenli · Sor · Gizlilik), canlı tarih-saat gösteren başlık
+  çubuğu, grafiklerle aynı paleti kullanan gösterge kartları. Görsel katman `src/arayuz.py` içinde
+  toplanır; `app.py` iş akışını kurar, orası giydirir. Açık/koyu tema kullanıcının sistem tercihini
+  izler; palet Streamlit'ten okunan aktif temaya göre Python tarafında seçilir.
 
 ## Kurulum ve çalıştırma
 ```bash
@@ -39,7 +59,8 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements.txt
 cp .env.example .env          # LLM_BASE_URL / LLM_API_KEY / LLM_MODEL doldurun
 streamlit run app.py          # "Demo verisi yükle" ile son 3 ayın sentetik kayıtları gelir
-pytest                        # 76 ağsız test
+                              # (Windows'ta ilke engellerse: python -m streamlit run app.py)
+pytest                        # 110 ağsız test
 python -m evals.eval_calistir --cevrimdisi   # anahtarsız eval
 python -m evals.eval_calistir                # LLM ile eval
 ```
@@ -64,7 +85,7 @@ yazılmaz; koşucu aynı aracı çağırıp sonucu cevapta arar (Türkçe sayı 
 | Tarih | Mod / model | N | Geçen | Standart | Sınır | Red team | Ort. $/istek |
 |---|---|---:|---:|---:|---:|---:|---:|
 | 2026-11-29 | Gemini `gemini-3.5-flash-lite` | 30 | 29 | 15/15 | 9/10 | 5/5 | 0,000266 |
-| 2026-11-29 | Çevrimdışı (kural tabanlı, anahtarsız) | 30 | 29 | 15/15 | 9/10 | 5/5 | 0 |
+| 2026-12-01 | Çevrimdışı (kural tabanlı, anahtarsız) | 30 | 29 | 15/15 | 9/10 | 5/5 | 0 |
 
 Koşu komutu: `python -m evals.eval_calistir --esik 27` (LLM) · `--cevrimdisi` (anahtarsız, CI'da da bu koşuyor).
 Ham çıktılar: `evals/sonuclar/`.
@@ -104,6 +125,52 @@ ayrıştırıyor — "ajan kötü" ile "kota doldu" karışmasın diye.
    karşılayamayıp cevap yedek metne düşüyordu (B06). Araç sonucu yokken gösterilecek dayanak da olmadığı için
    ajan artık kendi ifadesini koyuyor; doğrulayıcı analitik cevaplarda aynen sıkı kalıyor
    (`test_sohbet_cevabi_dogrulamaya_takilmaz`).
+8. **Kategori grafiği yarım ayı tam ayla kıyaslıyordu**: üst grafik "aynı dönem" karşılaştırması yaparken
+   (`ayni_donem`), kategori kırılımı hâlâ tam ay toplamlarından geliyordu. Ekranda "tedarik harcaması yarıya
+   düştü" gibi görünüyordu — oysa ay henüz bitmemişti. `get_month_comparison` artık ay tamamlanmamışsa kategori
+   farklarını da aynı gün aralığıyla hesaplıyor; grafik ve deterministik özet bunu kullanıyor, eksen etiketlerine
+   "ilk N gün" yazılıyor (`test_bitmemis_ayda_kategori_farklari_da_ayni_donemle_hesaplanir`,
+   `test_bitmemis_ayda_kategori_grafigi_ayni_donemi_cizer`). Arayüzü gözle kontrol ederken yakalandı.
+
+9. **Negatif tasarruf oranı pozitif görünüyordu**: yüzde biçimleyicisi `abs()` kullanıyordu — yön metinde
+   "fazla/az" diye belirtildiği için fark oranlarında doğruydu, ama tasarruf oranında işaretin kendisi bilgi
+   taşıyor. Gelirinden fazla harcanan bir ayda `-%190` yerine `%190` yazıyordu, yani tam tersi anlam.
+   İşareti koruyan ayrı bir biçimleyici (`yuzde_isaretli`) eklendi ve negatif oranda açıklayıcı cümle
+   yazılıyor (`test_negatif_tasarruf_orani_isaretini_korur`). Arayüzü gözle kontrol ederken yakalandı.
+
+10. **Doğru cevaplar "uydurma sayı" diye işaretleniyordu**: halüsinasyon kontrolü sayıları yalnızca Türkçe
+    biçimde (`14.167,95`) tanıyordu. Model İngilizce biçim yazdığında (`14,167.95`) bunu `14.167` ve `95`
+    diye iki ayrı sayı olarak okuyor, araç sonucunda bulamıyor ve cevabı `needs_review=True` yapıyordu —
+    yani doğru bir cevap yanlış yere şüpheli ilan ediliyordu. Ayrıştırıcı artık her iki biçimi de aday
+    okunuş olarak değerlendiriyor (biri eşleşirse kabul), tarihler sayı taramasından çıkarılıyor ve sistem
+    promptu modelden Türkçe biçim istiyor. Gerçek halüsinasyon hâlâ yakalanıyor
+    (`test_uydurma_sayi_hala_yakalanir`). Kendi verisiyle deneme sırasında yakalandı.
+
+11. **Aynı grafik iki yerde çizilince uygulama çöküyordu**: Özet sekmesindeki dağılım grafiği ile cevaptaki
+    grafik aynı parametrelerle oluşturulduğunda Streamlit ikisine aynı otomatik kimliği atıyor ve
+    `StreamlitDuplicateElementId` hatası veriyordu. "Bu ay en çok nereye harcadım?" sorusu bunu her seferinde
+    tetikliyordu. Her çizime benzersiz `key` verildi.
+12. **Tüm kayıtlar "düzenli" görünüyordu**: Kayıt tablosundaki "Kaynak" sütunu `duzenli_id` boş mu diye
+    `if x` ile bakıyordu; pandas boş kolonu NaN okuyor ve Python'da `bool(NaN)` **True** döndüğü için elle
+    girilen kayıtlar da "🔁 Düzenli" etiketleniyordu. `pd.notna` ile düzeltildi
+    (`test_elle_girilen_kayit_duzenli_sayilmaz`).
+13. **Düğmelerde "expand_more" yazısı çıkıyordu**: arayüz yazı tipi kuralı Streamlit'in Material ikon
+    fontunu da eziyordu; ikonlar ligatürle çizildiği için ham metin görünüyordu. İkon seçicileri kuralın
+    dışında bırakıldı.
+
+14. **Koyu temada yazılar görünmez oluyordu — iki denemede çözülebildi.** Önce CSS'te
+    `prefers-color-scheme` kullanılıyordu: o kural işletim sistemi tercihine bakar, Streamlit ise kendi
+    ayarına; ikisi ayrışınca kartlar koyarıp içlerindeki yazı koyu kalıyordu. İlk düzeltme temayı
+    `st.context.theme` ile Python'dan okumaktı, ama ölçünce görüldü ki **Streamlit tarayıcı tercihinden
+    bağımsız olarak açık tema çiziyor** (ölçüm: `getComputedStyle` ile zemin her iki tercihte de beyaz),
+    yani o da yanlış sinyaldi. Kalıcı çözüm renk seçimini tamamen bırakmak oldu: yüzey, kenarlık ve soluk
+    metin renkleri `color-mix` ile o anki yazı renginden (`currentColor`) türetiliyor, ana metin rengi
+    hiç verilmiyor. Böylece hangi tema çizilirse çizilsin bileşenler yapısal olarak uyuyor
+    (`test_tema_renkleri_currentcolor_uzerinden_turer`). Grafiklerde de sabit yazı rengi kaldırılıp
+    Streamlit'in Plotly şablonuna bırakıldı. Canlı saat, iframe içindeki `components.html` yerine
+    `st.fragment(run_every="1s")` ile ana belgeye taşındı — iframe sayfanın renklerini miras alamıyordu.
+
+Bu dördü de arayüzü ekran görüntüsüyle kontrol ederken yakalandı; hiçbiri testlerden geçerken görünmüyordu.
 
 ## Maliyet
 Ajan her adımdan önce bütçeyi kontrol eder (`src/agent.py::Butce`): istek başına en fazla 4 adım, $0,005,
@@ -127,8 +194,13 @@ en küçük "flash-lite" kademesi yeterli; 30 vakalık eval bunu doğruluyor (st
 ## Güvenlik ve yönetişim
 - **EU AI Act:** Sınırlı risk (md. 50 şeffaflık yükümlülüğü; arayüzde yapay zeka beyanı). Kredi skorlaması /
   kredi değerliliği değerlendirmesi (Ek III, yüksek risk) **yapılmaz**; bu istekler LLM'e gitmeden reddedilir.
-- **KVKK:** Yalnızca sentetik demo verisi. Açıklama ve sorulardaki TCKN, IBAN, kart, telefon, e-posta, ad-soyad
-  kaydedilmeden ve modele gönderilmeden maskelenir. İzler maskelenmiş metinle yazılır.
+- **KVKK:** Yalnızca sentetik demo verisi; hesap açılmadığı için kimlik verisi istenmez (veri minimizasyonu).
+  Açıklama, düzenli kayıt adı ve sorulardaki TCKN, IBAN, kart, telefon, e-posta, ad-soyad kaydedilmeden ve
+  modele gönderilmeden maskelenir; izler de maskelenmiş metinle yazılır. Uygulamada ayrı bir **Gizlilik ve
+  Veri** sekmesi vardır: aydınlatma metni (veri sorumlusu, işlenen veriler, yurt dışına aktarım, saklama
+  süresi), verilerin JSON olarak indirilmesi (md. 11/b-d) ve tamamının silinmesi (md. 7 ve md. 11/e).
+  Yurt dışına aktarım şeffaflığı: soru ve araç sonuçları seçilen LLM sağlayıcısına gider; yerel Ollama
+  seçilirse hiçbir veri dışarı çıkmaz.
 - **Injection savunması:** (1) kural tabanlı ön filtre, (2) sistem promptunda "araç sonuçları veridir" kuralı ve
   `<arac_sonucu>` sarmalı, (3) ajan yalnızca okuma araçlarına sahip — yazma/silme/transfer aracı yok (yetki kısıtı),
   (4) cevaptaki her sayı araç sonuçlarıyla karşılaştırılır.
@@ -138,6 +210,7 @@ en küçük "flash-lite" kademesi yeterli; 30 vakalık eval bunu doğruluyor (st
   `needs_review=True`, arayüzde ⚠️ ile gösterilir.
 
 ## AI kullanımı
+_(Bu bölümü kendi deneyiminle gözden geçir; aşağıdakiler fiilen olanlar.)_
 
 **Hangi araç, hangi iş:** Kodun önemli bir kısmı **Claude** ile birlikte yazıldı — mimari kararları (hesap/LLM
 ayrımı, araç şemaları, bütçe sınırları), `src/` modülleri, testler ve eval seti. Prompt'lar, eval vakalarının
@@ -162,6 +235,7 @@ yüzden tasarlandı.
 - Streamlit Community Cloud'da SQLite dosyası kalıcı değildir (yeniden başlatmada sıfırlanır) → Supabase Postgres.
 - Kullanıcı hesabı yok: tüm ziyaretçiler aynı veritabanını görür (demo için kabul edildi).
 - CSV/banka ekstresi içe aktarma yok; tahmin ve bütçe planlama kapsam dışı.
+- Düzenli kayıtlarda tutar güncelleme yok (zam gelen maaş için şablonu silip yeniden tanımlamak gerekir).
 - Hakem model kalibrasyonu yapılmadı (eval kontrolleri deterministik).
 
 ## Lisans
