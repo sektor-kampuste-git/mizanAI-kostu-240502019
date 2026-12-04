@@ -46,6 +46,7 @@ KURALLAR
 5. Kredi skoru, kredi uygunluğu, yatırım tavsiyesi verme; para transferi yapamazsın. Olağan dışı harcamayı
    dolandırıcılık diye niteleme.
 6. Veride olmayan bir şey sorulursa bunu açıkça söyle; uydurma.
+7. Sayıları Türkçe biçimde yaz: binlik ayracı nokta, ondalık ayracı virgül (14.167,95 TL · %54,8).
 
 CEVAP BİÇİMİ (araçları kullandıktan sonra yalnızca şu JSON):
 {"ozet": "2-4 cümlelik Türkçe açıklama, TL tutarları araçtaki gibi",
@@ -116,8 +117,15 @@ def tl(x: float | None) -> str:
 
 
 def yuzde(x: float | None) -> str:
-    """22.0 → '%22,0'."""
+    """22.0 → '%22,0'. İşareti atar: yön zaten metinde 'fazla/az' diye belirtiliyor."""
     return "tanımsız" if x is None else f"%{abs(x):.1f}".replace(".", ",")
+
+
+def yuzde_isaretli(x: float | None) -> str:
+    """-190.0 → '-%190,0'. İşaretin kendisi bilgi taşıyan oranlar için (tasarruf oranı negatif olabilir)."""
+    if x is None:
+        return "tanımsız"
+    return f"{'-' if x < 0 else ''}%{abs(x):.1f}".replace(".", ",")
 
 
 def deterministik_ozet(arac: str, s: dict[str, Any]) -> str:
@@ -164,8 +172,12 @@ def deterministik_ozet(arac: str, s: dict[str, Any]) -> str:
                 f"{a['tarih']} tarihli {a['kategori']} harcaması: {tl(a['tutar_tl'])} (eşik {tl(a['esik_tl'])}). "
                 "Bu bir dolandırıcılık tespiti değil, yalnızca olağan dışı tutar işaretidir.")
     if arac == "get_cashflow_summary":
-        return (f"{s['ay_etiketi']}: gelir {tl(s['gelir_tl'])}, gider {tl(s['gider_tl'])}, net {tl(s['net_tl'])}"
-                f" (tasarruf oranı {yuzde(s['tasarruf_orani_yuzde'])}).")
+        oran = s["tasarruf_orani_yuzde"]
+        metin = (f"{s['ay_etiketi']}: gelir {tl(s['gelir_tl'])}, gider {tl(s['gider_tl'])}, "
+                 f"net {tl(s['net_tl'])} (tasarruf oranı {yuzde_isaretli(oran)}).")
+        if oran is not None and oran < 0:
+            metin += " Negatif oran, bu dönemde gelirinizden fazla harcadığınız anlamına gelir."
+        return metin
     return sonuc_json(s)[:300]
 
 
