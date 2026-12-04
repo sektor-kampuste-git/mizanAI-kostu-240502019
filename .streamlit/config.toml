@@ -1,0 +1,13 @@
+# MizanAI arayüz teması.
+# Yalnızca vurgu rengi sabitlenir (grafiklerdeki MAVI ile aynı); açık/koyu seçimi kullanıcının
+# sistem tercihine bırakılır. src/arayuz.py çalışma anında hangi temanın çizildiğini okuyup
+# kendi renk paletini ona göre üretir — iki taraf aynı sinyale baktığı için tema karışmaz.
+[theme]
+primaryColor = "#2a78d6"
+font = "sans-serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

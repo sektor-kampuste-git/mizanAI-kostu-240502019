@@ -17,9 +17,14 @@ MAVI = "#2a78d6"      # vurgu / bu ay
 GRI = "#a3a29b"       # karşılaştırma / önceki ay
 GELIR = "#1baf7a"
 GIDER = "#eb6834"
-METIN = "#52514e"
-IZGARA = "rgba(0,0,0,0.08)"
+# Grafik metninin rengi bilerek verilmez: Streamlit, etkin temaya göre kendi Plotly şablonunu uygular.
+# Sabit bir renk yazmak koyu temada sönük başlıklara yol açıyordu. Izgara ve nötr işaretler ise her iki
+# temada da okunan yarı saydam grilerdir.
+METIN = "rgba(128,128,128,0.9)"
+IZGARA = "rgba(128,128,128,0.22)"
 MAKS_KATEGORI = 8
+AY_KISA_TR: dict[int, str] = {1: "Oca", 2: "Şub", 3: "Mar", 4: "Nis", 5: "May", 6: "Haz",
+                              7: "Tem", 8: "Ağu", 9: "Eyl", 10: "Eki", 11: "Kas", 12: "Ara"}
 
 
 def _tl(x: float) -> str:
@@ -32,8 +37,8 @@ def _duzen(fig: go.Figure, baslik: str, yukseklik: int = 380) -> go.Figure:
     fig.update_layout(
         title={"text": baslik, "x": 0, "font": {"size": 15}}, height=yukseklik,
         margin={"l": 10, "r": 30, "t": 60, "b": 10}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font={"color": METIN}, legend={"orientation": "h", "y": 1.08, "x": 1, "xanchor": "right"},
-        bargap=0.35, bargroupgap=0.12, hoverlabel={"bgcolor": "white"}, separators=",.",
+        legend={"orientation": "h", "y": 1.08, "x": 1, "xanchor": "right"},
+        bargap=0.35, bargroupgap=0.12, separators=",.",
     )
     fig.update_xaxes(gridcolor=IZGARA, zeroline=False)
     fig.update_yaxes(gridcolor=IZGARA, zeroline=False)
@@ -97,15 +102,26 @@ def dagilim_grafigi(s: dict[str, Any]) -> go.Figure:
         text=[f"{_tl(k['toplam_tl'])} · %{k['pay_yuzde']:.0f}" for k in kalemler], textposition="outside",
         cliponaxis=False, hovertemplate="%{y}<br>%{x:,.2f} ₺<extra></extra>",
     ))
-    return _duzen(fig, f"{s['ay_etiketi']} {'gider' if s['tur'] == 'gider' else 'gelir'} dağılımı "
-                       f"(toplam {_tl(s['toplam_tl'])})", 140 + 42 * len(kalemler))
+    fig = _duzen(fig, f"{s['ay_etiketi']} {'gider' if s['tur'] == 'gider' else 'gelir'} dağılımı "
+                      f"(toplam {_tl(s['toplam_tl'])})", 140 + 42 * len(kalemler))
+    # Çubuk uçlarındaki etiketler grafiğin dışına taşmasın diye eksene pay bırakılır.
+    if kalemler:
+        fig.update_xaxes(range=[0, max(k["toplam_tl"] for k in kalemler) * 1.28])
+    return fig
+
+
+def _gun_etiketi(iso: str) -> str:
+    """'2026-12-04' → '4 Ara' (Plotly varsayılanı İngilizce ay kısaltması basıyor)."""
+    yil, ay, gun = map(int, iso.split("-"))
+    return f"{gun} {AY_KISA_TR[ay]}"
 
 
 def nakit_akisi_grafigi(s: dict[str, Any]) -> go.Figure:
     """Günlük kümülatif net bakiye çizgisi (tek eksen, TL)."""
     gunluk = s["gunluk"]
     fig = go.Figure(go.Scatter(
-        x=[g["tarih"] for g in gunluk], y=[g["kumulatif_net_tl"] for g in gunluk], mode="lines+markers",
+        x=[_gun_etiketi(g["tarih"]) for g in gunluk], y=[g["kumulatif_net_tl"] for g in gunluk],
+        mode="lines+markers",
         line={"color": MAVI, "width": 2}, marker={"size": 8},
         customdata=[[g["gelir_tl"], g["gider_tl"]] for g in gunluk],
         hovertemplate="%{x}<br>Kümülatif net: %{y:,.2f} ₺<br>Gelir: %{customdata[0]:,.2f} ₺ · "
