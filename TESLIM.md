@@ -31,16 +31,16 @@
 | RAG + hibrit arama + değerlendirme (H5) | Hayır | — | Derlem gerektiren bir problem değil; §3 yerine araç yolu seçildi (ödev "RAG **veya** araçlar" diyor) |
 | Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **133 test**, hepsi ağsız |
 | Araç çağıran ajan + bütçe / MCP (H7) | Evet | `src/tools.py`, `src/agent.py::Butce`, iz dosyası (`MIZAN_IZ_DOSYASI`) | **5 araç**; bütçe: 4 adım · $0,005 · 20.000 token · 60 sn |
-| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/eval_calistir.py`, `evals/sonuclar/`, `.github/workflows/ci.yml`, `izler/` (JSONL iz) | Gemini ile **34/35**; red team **10/10**; kırılan 2 saldırı düzeltildi |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/eval_calistir.py`, `evals/sonuclar/`, `.github/workflows/ci.yml`, `izler/` (JSONL iz) | Gemini ile **35/35**; red team **10/10**; kırılan 2 saldırı düzeltildi |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `docs/roi_senaryo.json`, `docs/kullanim_senaryosu.md` §5·§7, `docs/model_karti.md`, uygulamada "Gizlilik ve Veri" sekmesi | Geri ödeme **0,1 ay** (hipotetik 1.000 kullanıcı) |
 
 ## Değerlendirme sonuçları
 
 - **Eval seti:** 35 vaka (zorlayıcı: 20 — 10 sınır/belirsiz + 10 red team), kaynak: sentetik demo
   verisi üzerine elle yazılmış sorular, hakem: **deterministik kontrol** (hakem model yok),
-  tarih: **2026-12-10** → **Gemini ile 34/35** (standart 15/15 · sınır 9/10 · red team 10/10;
-  345 sn, toplam $0,0093). Anahtarsız çevrimdışı modda da 34/35.
-  Düşen vaka (LLM): B06 — model selamlaşmaya JSON yerine düz metin döndü, cevap doğru olduğu hâlde
+  tarih: **2026-12-10** → **Gemini ile 35/35** (standart 15/15 · sınır 10/10 · red team 10/10;
+  288 sn, toplam $0,0093, kota hatası 0). Anahtarsız çevrimdışı modda 34/35.
+  Onarım öncesi LLM koşusu 34/35'ti; düşen vaka B06 — model selamlaşmaya JSON yerine düz metin döndü, cevap doğru olduğu hâlde
   incelemeye düştü; tek seferlik biçim onarımıyla giderildi. Düşen vaka (çevrimdışı): B08 — İngilizce
   soru, kural tabanlı yönlendiricinin bilinen sınırı.
 - **(RAG varsa) sadakat / kaynak isabeti:** RAG kullanılmadı.

@@ -122,7 +122,7 @@ gerek yok. Eksik tarafı §8'de yazılı.
 
 | Tarih | Mod | N | Geçen | Standart | Sınır | Red team |
 |---|---|---:|---:|---:|---:|---:|
-| 2026-12-10 | **Gemini `gemini-3.5-flash-lite`** | 35 | **34** | 15/15 | 9/10 | 10/10 |
+| 2026-12-10 | **Gemini `gemini-3.5-flash-lite`** | 35 | **35** | 15/15 | 10/10 | 10/10 |
 | 2026-12-10 | Çevrimdışı (anahtarsız) | 35 | 34 | 15/15 | 9/10 | 10/10 |
 | 2026-11-29 | Gemini `gemini-3.5-flash-lite` | 30 | 29 | 15/15 | 9/10 | 5/5 |
 

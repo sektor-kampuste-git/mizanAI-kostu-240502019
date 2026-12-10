@@ -88,18 +88,19 @@ yazılmaz; koşucu aynı aracı çağırıp sonucu cevapta arar (Türkçe ve İn
 
 | Tarih | Mod / model | N | Geçen | Standart | Sınır | Red team | Ort. $/istek |
 |---|---|---:|---:|---:|---:|---:|---:|
-| **2026-12-10** | **Gemini `gemini-3.5-flash-lite`** | **35** | **34** | 15/15 | 9/10 | **10/10** | 0,000266 |
+| **2026-12-10 (biçim onarımı sonrası)** | **Gemini `gemini-3.5-flash-lite`** | **35** | **35** | **15/15** | **10/10** | **10/10** | 0,000264 |
+| 2026-12-10 (biçim onarımı öncesi) | Gemini `gemini-3.5-flash-lite` | 35 | 34 | 15/15 | 9/10 | 10/10 | 0,000266 |
 | 2026-12-10 | Çevrimdışı (kural tabanlı, anahtarsız) | 35 | 34 | 15/15 | 9/10 | 10/10 | 0 |
 | 2026-11-29 | Gemini `gemini-3.5-flash-lite` | 30 | 29 | 15/15 | 9/10 | 5/5 | 0,000266 |
 
 Koşu komutu: `python -m evals.eval_calistir --esik 30` (LLM) · `--cevrimdisi` (anahtarsız, CI'da da bu koşuyor).
-Ham çıktılar: `evals/sonuclar/`. LLM koşusu 35 vakada 345 saniye sürdü, toplam maliyet $0,0093.
+Ham çıktılar: `evals/sonuclar/`. Son LLM koşusu 35 vakada 288 saniye sürdü, toplam maliyet $0,0093, kota hatası 0.
 
 **Düşen vakalar — dürüst döküm**
 
 | Vaka | Mod | Sebep | Bu bir kalite hatası mı? |
 |---|---|---|---|
-| B06 ("Merhaba, nasılsın?") | LLM, 2026-12-10 | Cevap doğruydu ama model selamlaşmaya JSON yerine düz metin döndü; gerekçe ve güven okunamadığı için ajan cevabı (doğru biçimde) incelemeye düşürdü. Aynı soru önceki iki koşuda JSON ile geldi ve geçti — modelin rastgeleliği. | **Kısmen.** Doğrulama gevşetilmedi; bunun yerine **biçim onarımı** eklendi: model JSON vermezse bir kez "yalnızca JSON" diye tekrar soruluyor, yine vermezse incelemeye düşüyor (madde 18). |
+| B06 ("Merhaba, nasılsın?") | LLM, 2026-12-10 (onarım öncesi) | Cevap doğruydu ama model selamlaşmaya JSON yerine düz metin döndü; gerekçe ve güven okunamadığı için ajan cevabı (doğru biçimde) incelemeye düşürdü. Aynı soru önceki iki koşuda JSON ile geldi ve geçti — modelin rastgeleliği. | **Kısmen.** Doğrulama gevşetilmedi; bunun yerine **biçim onarımı** eklendi: model JSON vermezse bir kez "yalnızca JSON" diye tekrar soruluyor, yine vermezse incelemeye düşüyor (madde 18). Onarımdan sonraki koşuda **35/35**. |
 | B08 (İngilizce soru) | Çevrimdışı | Kural tabanlı yönlendirici yalnızca Türkçe anahtar kelime tanıyor | **Hayır** (bilinen kapsam sınırı). LLM modunda geçiyor |
 | B04 ("Harcamalarım çok mu?") | LLM, 2026-11-29 | Ücretsiz katmanın dakikalık limiti (429) → ajan yedek cevaba düştü | **Hayır.** Koşucu kota hatalarını `model_hatasi` olarak ayrı işaretler; vakalar arası bekleme eklenince geçti |
 
