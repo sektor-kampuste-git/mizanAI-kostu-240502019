@@ -1,0 +1,21 @@
+{
+  "ad": "MizanAI — KOBİ harcama analizi (öneri üretir, insan karar verir)",
+  "aciklama": "Kullanıcı Türkçe soru sorar, sistem deterministik araçlarla hesaplar, model sonucu açıklar. VARSAYIMLAR: 1.000 aktif kullanıcı × ayda 30 soru (hipotetik ölçek, ölçülmüş değil); bir sorunun elle karşılığı tabloda süzüp toplamak = 3 dk. Token sayıları ve soru başına maliyet gerçek ölçümdür (2026-11-29 eval koşusu).",
+  "gunluk_istek": 1000,
+  "ay_gun": 30,
+  "girdi_token_ort": 2000,
+  "cikti_token_ort": 170,
+  "onbellek_orani": 0.0,
+  "model": "gemini-3.5-flash-lite",
+  "insan": {
+    "dakika_per_istek_once": 3,
+    "dakika_per_istek_sonra": 0.5,
+    "saatlik_maliyet_usd": 6
+  },
+  "hata_orani": 0.03,
+  "hata_maliyeti_usd": 1,
+  "kurulum_maliyeti_usd": 900,
+  "aylik_platform_usd": 0,
+  "aylik_bakim_saat": 4,
+  "bakim_saatlik_usd": 15
+}
