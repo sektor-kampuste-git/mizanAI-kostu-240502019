@@ -6,6 +6,8 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from src.agent import Butce, analiz_et, cevrimdisi_analiz, niyet_belirle
 
 
@@ -169,3 +171,77 @@ def test_sohbet_cevabi_dogrulamaya_takilmaz(kucuk_df, bugun):
     assert c.needs_review is False and c.durma_sebebi == "tamamlandı"
     assert c.ozet.startswith("Merhaba")
     assert c.dayanak_araclar == []
+
+
+def _siniflandirma_yaniti(veri: dict) -> SimpleNamespace:
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+        content=json.dumps(veri, ensure_ascii=False)))])
+
+
+def test_kategori_onerisi_dogrulanmis_cikti_doner():
+    """Tipli çıktı canlıda: model önerisi Pydantic'ten geçer, kullanıcı kararı verir."""
+    from src.agent import kategori_oner
+    from src.schemas import GIDER_KATEGORILERI, Kategori
+    istemci = SahteIstemci([_siniflandirma_yaniti(
+        {"kategori": "Market", "guven_skoru": 0.93,
+         "gerekce": "Açıklamada 'Migros' geçiyor; 450 TL'lik market harcaması."})])
+    o = asyncio.run(kategori_oner("Migros alışverişi", 450.0, GIDER_KATEGORILERI, istemci, "m"))
+    assert o.kategori is Kategori.MARKET and o.needs_review is False
+
+
+def test_dusuk_guvenli_oneri_incelemeye_duser():
+    """Güven 0,65 altındaysa needs_review doğrulayıcı tarafından zorlanır."""
+    from src.agent import kategori_oner
+    from src.schemas import GIDER_KATEGORILERI
+    istemci = SahteIstemci([_siniflandirma_yaniti(
+        {"kategori": "Diğer", "guven_skoru": 0.4, "gerekce": "Açıklama 3 karakter, kategori belirsiz."})])
+    o = asyncio.run(kategori_oner("xyz", 100.0, GIDER_KATEGORILERI, istemci, "m"))
+    assert o.needs_review is True
+
+
+@pytest.mark.parametrize("bozuk", [
+    {"guven_skoru": 0.9, "gerekce": "kategori alanı yok, 1 eksik"},          # eksik alan
+    {"kategori": "Uzay", "guven_skoru": 0.9, "gerekce": "listede olmayan kategori, 1"},
+    {"kategori": "Market", "guven_skoru": 0.9, "gerekce": "Bilmiyorum, olabilir."},  # kaçamak gerekçe
+])
+def test_gecersiz_oneri_guvenli_yedege_duser(bozuk):
+    """Doğrulamadan geçmeyen öneri kullanıcıya hatalı biçimde gösterilmez."""
+    from src.agent import kategori_oner
+    from src.schemas import GIDER_KATEGORILERI, Kategori
+    o = asyncio.run(kategori_oner("x", 50.0, GIDER_KATEGORILERI,
+                                  SahteIstemci([_siniflandirma_yaniti(bozuk)]), "m"))
+    assert o.kategori is Kategori.DIGER and o.needs_review is True and o.guven_skoru == 0.0
+
+
+def test_oneri_metnindeki_kisisel_veri_modele_gitmez():
+    """KVKK: açıklamadaki TCKN maskelenmeden sağlayıcıya gönderilmemeli."""
+    from src.agent import kategori_oner
+    from src.schemas import GIDER_KATEGORILERI
+    istemci = SahteIstemci([_siniflandirma_yaniti(
+        {"kategori": "Diğer", "guven_skoru": 0.8, "gerekce": "Açıklama belirsiz, 1 kalem."})])
+    asyncio.run(kategori_oner("TCKN 12345678950 ile ödeme", 50.0, GIDER_KATEGORILERI, istemci, "m"))
+    gonderilen = istemci.cagrilar[0]["messages"][-1]["content"]
+    assert "12345678950" not in gonderilen and "[TCKN]" in gonderilen
+
+
+def test_duz_metin_cevap_bicim_onarimiyla_duzelir(kucuk_df, bugun):
+    """Eval B06 (2026-12-10): model selamlaşmaya JSON yerine düz metin döndü ve doğru cevap incelemeye
+    düştü. Ajan bir kez 'yalnızca JSON' diye tekrar sorar; doğrulama gevşetilmez."""
+    istemci = SahteIstemci([
+        _yanit("İyiyim, teşekkür ederim! Harcamalarınızla ilgili soru sorabilirsiniz."),
+        _yanit(json.dumps({"ozet": "Merhaba! Gelir ve giderlerinizle ilgili soruları yanıtlayabilirim.",
+                           "gerekce": "Araç çağrısı gerekmedi; selamlaşma.", "guven_skoru": 0.9},
+                          ensure_ascii=False)),
+    ])
+    c = _calistir(istemci, kucuk_df, bugun, soru="Merhaba, nasılsın?")
+    assert len(istemci.cagrilar) == 2
+    assert "yalnızca" in istemci.cagrilar[1]["messages"][-1]["content"]
+    assert c.needs_review is False and c.uyarilar == []
+
+
+def test_onarimdan_sonra_da_json_yoksa_isaretlenir(kucuk_df, bugun):
+    """Onarım tek seferlik; ikinci denemede de düz metin gelirse cevap incelemeye düşmeye devam eder."""
+    istemci = SahteIstemci([_yanit("Merhaba!")])
+    c = _calistir(istemci, kucuk_df, bugun, soru="Merhaba, nasılsın?")
+    assert len(istemci.cagrilar) == 2
+    assert c.needs_review is True and "Model JSON biçiminde cevap vermedi." in c.uyarilar

@@ -16,6 +16,7 @@ yapısal olarak ortadan kalkıyor.
 """
 from __future__ import annotations
 
+import html
 from datetime import date, datetime
 
 import streamlit as st
@@ -148,6 +149,17 @@ section[data-testid="stSidebar"] {{ border-right: 1px solid var(--mz-kenar); }}
 div[data-testid="stExpander"] {{ border: 1px solid var(--mz-kenar); border-radius: 12px; }}
 </style>
 """
+
+
+def kacis(metin: object) -> str:
+    """Kullanıcıdan gelen metni HTML'e gömmeden önce güvenli hale getirir.
+
+    Kartlar `unsafe_allow_html=True` ile çizildiği için, serbest metin alanlarına (düzenli kayıt adı gibi)
+    yazılan `<img src=x onerror=...>` benzeri bir içerik doğrudan çalışırdı. Uygulamada kullanıcı ayrımı
+    olmadığından — herkes aynı veritabanını görür — bu, kalıcı (stored) bir XSS'e karşılık gelir.
+    Yalnızca kullanıcı verisi için kullanılır; şablonlardaki kasıtlı HTML'e dokunulmaz.
+    """
+    return html.escape(str(metin), quote=True)
 
 
 def stil_yukle() -> None:
