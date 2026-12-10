@@ -46,7 +46,7 @@ için. Bu ayrımı bozmayın.
 ```bash
 pip install -r requirements.txt
 cp .env.example .env            # anahtar yazın; anahtarsız da çalışır (çevrimdışı mod)
-pytest                          # 131 ağsız test — değişiklikten önce ve sonra koşturun
+pytest                          # 133 ağsız test — değişiklikten önce ve sonra koşturun
 python -m evals.eval_calistir --cevrimdisi --esik 30     # anahtarsız, CI'ın koştuğu komut
 python -m evals.eval_calistir --esik 30                  # gerçek modelle
 python tani.py                  # sağlayıcı değiştirince duman testi

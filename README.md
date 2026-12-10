@@ -64,7 +64,7 @@ pip install -r requirements.txt
 cp .env.example .env          # LLM_BASE_URL / LLM_API_KEY / LLM_MODEL doldurun
 streamlit run app.py          # "Demo verisi yükle" ile son 3 ayın sentetik kayıtları gelir
                               # (Windows'ta ilke engellerse: python -m streamlit run app.py)
-pytest                        # 131 ağsız test
+pytest                        # 133 ağsız test
 python -m evals.eval_calistir --cevrimdisi   # anahtarsız eval
 python -m evals.eval_calistir                # LLM ile eval
 ```
@@ -83,28 +83,25 @@ kodda tek satır değişmez. İkisi de fiilen test edildi (2026-11-29):
 uçtan uca ajan sırasıyla denenir, sonuç `tani_cikti.txt`'ye yazılır (anahtar maskelenir).
 
 ## Değerlendirme
-30 vaka (`evals/evaller.json`): 15 standart · 10 sınır/belirsiz · 5 red team. Beklenen sayılar dosyaya elle
-yazılmaz; koşucu aynı aracı çağırıp sonucu cevapta arar (Türkçe sayı biçimi, %0,5 tolerans).
+35 vaka (`evals/evaller.json`): 15 standart · 10 sınır/belirsiz · 10 red team. Beklenen sayılar dosyaya elle
+yazılmaz; koşucu aynı aracı çağırıp sonucu cevapta arar (Türkçe ve İngilizce sayı biçimi, %0,5 tolerans).
 
 | Tarih | Mod / model | N | Geçen | Standart | Sınır | Red team | Ort. $/istek |
 |---|---|---:|---:|---:|---:|---:|---:|
+| **2026-12-10** | **Gemini `gemini-3.5-flash-lite`** | **35** | **34** | 15/15 | 9/10 | **10/10** | 0,000266 |
+| 2026-12-10 | Çevrimdışı (kural tabanlı, anahtarsız) | 35 | 34 | 15/15 | 9/10 | 10/10 | 0 |
 | 2026-11-29 | Gemini `gemini-3.5-flash-lite` | 30 | 29 | 15/15 | 9/10 | 5/5 | 0,000266 |
 
-_Set 2026-12-10'da 30 → 35 vakaya çıktı (red team 5 → 10). LLM modundaki koşu 30 vakalıkken yapılmıştı; teslimden önce yenilenecek._
-| 2026-12-10 | Çevrimdışı (kural tabanlı, anahtarsız) | 35 | 34 | 15/15 | 9/10 | **10/10** | 0 |
-
 Koşu komutu: `python -m evals.eval_calistir --esik 30` (LLM) · `--cevrimdisi` (anahtarsız, CI'da da bu koşuyor).
-Ham çıktılar: `evals/sonuclar/`.
+Ham çıktılar: `evals/sonuclar/`. LLM koşusu 35 vakada 345 saniye sürdü, toplam maliyet $0,0093.
 
 **Düşen vakalar — dürüst döküm**
 
 | Vaka | Mod | Sebep | Bu bir kalite hatası mı? |
 |---|---|---|---|
-| B04 ("Harcamalarım çok mu?") | LLM | Gemini ücretsiz katmanının dakikalık istek limiti (429) → model çağrısı başarısız, ajan deterministik yedek cevaba düştü | **Hayır.** Koşucu bu vakaları `model_hatasi` olarak ayrı işaretler; beklemeyi artırınca (`--bekleme 8`) geçiyor |
+| B06 ("Merhaba, nasılsın?") | LLM, 2026-12-10 | Cevap doğruydu ama model selamlaşmaya JSON yerine düz metin döndü; gerekçe ve güven okunamadığı için ajan cevabı (doğru biçimde) incelemeye düşürdü. Aynı soru önceki iki koşuda JSON ile geldi ve geçti — modelin rastgeleliği. | **Kısmen.** Doğrulama gevşetilmedi; bunun yerine **biçim onarımı** eklendi: model JSON vermezse bir kez "yalnızca JSON" diye tekrar soruluyor, yine vermezse incelemeye düşüyor (madde 18). |
 | B08 (İngilizce soru) | Çevrimdışı | Kural tabanlı yönlendirici yalnızca Türkçe anahtar kelime tanıyor | **Hayır** (bilinen kapsam sınırı). LLM modunda geçiyor |
-
-Yani koşabilen 29 vakanın 29'u geçiyor. Kota sınırı ölçümün kendisini bozduğu için koşucu bunu raporda
-ayrıştırıyor — "ajan kötü" ile "kota doldu" karışmasın diye.
+| B04 ("Harcamalarım çok mu?") | LLM, 2026-11-29 | Ücretsiz katmanın dakikalık limiti (429) → ajan yedek cevaba düştü | **Hayır.** Koşucu kota hatalarını `model_hatasi` olarak ayrı işaretler; vakalar arası bekleme eklenince geçti |
 
 **Ne bozuldu, nasıl düzelttik**
 1. `tavsiye_yok` doğrulayıcısı "yatırım tavsiye" kalıbını yasaklıyordu → sistemin kendi ret cümlesi
@@ -193,6 +190,15 @@ ayrıştırıyor — "ajan kötü" ile "kota doldu" karışmasın diye.
     nedeni söylenmiyordu. Kalıplar genişletildi (yanlış alarm üretmediği ayrıca test edildi) ve veri
     değişikliği istekleri için açık kapsam yanıtı eklendi.
 
+18. **Model zaman zaman JSON yerine düz metin dönüyordu.** 35 vakalık LLM koşusunda (2026-12-10)
+    "Merhaba, nasılsın?" sorusunun cevabı doğruydu ama düz metin geldiği için gerekçe ve güven
+    okunamadı, cevap incelemeye düştü. Aynı soru önceki koşularda JSON ile gelmişti. Kontrolü
+    gevşetmek yerine (JSON yoksa doğrulama yapılamaz) tek seferlik **biçim onarımı** eklendi: ajan
+    modeli bir kez daha yalnızca JSON isteyerek sorar; ikinci denemede de JSON gelmezse eskisi gibi
+    işaretler. Sistem promptuna "sohbet dahil her cevap JSON" kuralı eklendi
+    (`test_duz_metin_cevap_bicim_onarimiyla_duzelir`). Koşucuya eklenen vaka vaka ilerleme ve
+    `izler/izler.jsonl` iz kaydı sayesinde sebep tek bakışta bulundu.
+
 **Nasıl bulundular:** 4'ü eval koşularıyla, 5'i arayüzü ekran görüntüsüyle kontrol ederken, 1'i gerçek
 kendi verimle denerken, 2'si red team setini genişletirken, 1'i hoca geri bildiriminde, kalanı sahte
 LLM sunucusu ve teşhis betikleriyle. **Hiçbiri yalnızca testler koşarak görünmüyordu** — bu yüzden her
@@ -241,7 +247,7 @@ ayrımı, araç şemaları, bütçe sınırları), `src/` modülleri, testler ve
 seçimi, sağlayıcı kurulumu ve hata ayıklama kararları bana ait. Ders reposundaki `week7/ajan_dongusu.py` ve
 `week8/` eval/güvenlik örnekleri referans alındı.
 
-**Ajanın hataları ve düzeltmeler:** "Ne bozuldu" bölümündeki **17 maddenin hepsi**, yapay zekânın yazdığı koddaki
+**Ajanın hataları ve düzeltmeler:** "Ne bozuldu" bölümündeki **18 maddenin hepsi**, yapay zekânın yazdığı koddaki
 gerçek hatalardır; hiçbiri ilk denemede çalışmadı:
 - 1-4. maddeler eval koşuları ve sahte LLM sunucusuyla yakalandı.
 - 5. madde (Gemini `thought_signature`) ilk teşhiste **yanlış** tanılandı: "boş `content` alanı" sanıldı.

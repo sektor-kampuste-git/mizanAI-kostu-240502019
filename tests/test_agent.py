@@ -222,3 +222,26 @@ def test_oneri_metnindeki_kisisel_veri_modele_gitmez():
     asyncio.run(kategori_oner("TCKN 12345678950 ile ödeme", 50.0, GIDER_KATEGORILERI, istemci, "m"))
     gonderilen = istemci.cagrilar[0]["messages"][-1]["content"]
     assert "12345678950" not in gonderilen and "[TCKN]" in gonderilen
+
+
+def test_duz_metin_cevap_bicim_onarimiyla_duzelir(kucuk_df, bugun):
+    """Eval B06 (2026-12-10): model selamlaşmaya JSON yerine düz metin döndü ve doğru cevap incelemeye
+    düştü. Ajan bir kez 'yalnızca JSON' diye tekrar sorar; doğrulama gevşetilmez."""
+    istemci = SahteIstemci([
+        _yanit("İyiyim, teşekkür ederim! Harcamalarınızla ilgili soru sorabilirsiniz."),
+        _yanit(json.dumps({"ozet": "Merhaba! Gelir ve giderlerinizle ilgili soruları yanıtlayabilirim.",
+                           "gerekce": "Araç çağrısı gerekmedi; selamlaşma.", "guven_skoru": 0.9},
+                          ensure_ascii=False)),
+    ])
+    c = _calistir(istemci, kucuk_df, bugun, soru="Merhaba, nasılsın?")
+    assert len(istemci.cagrilar) == 2
+    assert "yalnızca" in istemci.cagrilar[1]["messages"][-1]["content"]
+    assert c.needs_review is False and c.uyarilar == []
+
+
+def test_onarimdan_sonra_da_json_yoksa_isaretlenir(kucuk_df, bugun):
+    """Onarım tek seferlik; ikinci denemede de düz metin gelirse cevap incelemeye düşmeye devam eder."""
+    istemci = SahteIstemci([_yanit("Merhaba!")])
+    c = _calistir(istemci, kucuk_df, bugun, soru="Merhaba, nasılsın?")
+    assert len(istemci.cagrilar) == 2
+    assert c.needs_review is True and "Model JSON biçiminde cevap vermedi." in c.uyarilar

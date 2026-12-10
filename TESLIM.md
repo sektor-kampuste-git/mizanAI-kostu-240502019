@@ -29,18 +29,20 @@
 | Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/schemas.py` — `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; `tests/test_schemas.py` | **13 doğrulayıcı** |
 | Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `src/client.py`, `.env.example`, `tani.py` duman testi, README maliyet tablosu | **$0,000266/istek**, 2 sağlayıcı (Gemini + OpenRouter) fiilen denendi |
 | RAG + hibrit arama + değerlendirme (H5) | Hayır | — | Derlem gerektiren bir problem değil; §3 yerine araç yolu seçildi (ödev "RAG **veya** araçlar" diyor) |
-| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **131 test**, hepsi ağsız |
+| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **133 test**, hepsi ağsız |
 | Araç çağıran ajan + bütçe / MCP (H7) | Evet | `src/tools.py`, `src/agent.py::Butce`, iz dosyası (`MIZAN_IZ_DOSYASI`) | **5 araç**; bütçe: 4 adım · $0,005 · 20.000 token · 60 sn |
-| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/eval_calistir.py`, `evals/sonuclar/`, `.github/workflows/ci.yml` | **34/35**; red team **10/10**; kırılan 2 saldırı düzeltildi |
+| Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/eval_calistir.py`, `evals/sonuclar/`, `.github/workflows/ci.yml`, `izler/` (JSONL iz) | Gemini ile **34/35**; red team **10/10**; kırılan 2 saldırı düzeltildi |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `docs/roi_senaryo.json`, `docs/kullanim_senaryosu.md` §5·§7, `docs/model_karti.md`, uygulamada "Gizlilik ve Veri" sekmesi | Geri ödeme **0,1 ay** (hipotetik 1.000 kullanıcı) |
 
 ## Değerlendirme sonuçları
 
 - **Eval seti:** 35 vaka (zorlayıcı: 20 — 10 sınır/belirsiz + 10 red team), kaynak: sentetik demo
   verisi üzerine elle yazılmış sorular, hakem: **deterministik kontrol** (hakem model yok),
-  tarih: **2026-12-10** → geçen: **34/35** (standart 15/15 · sınır 9/10 · red team 10/10).
-  LLM modunda son ölçüm 2026-11-29, 29/30 (set o tarihte 30 vakalıktı).
-  Düşen tek vaka B08: İngilizce soru, çevrimdışı modun bilinen sınırı.
+  tarih: **2026-12-10** → **Gemini ile 34/35** (standart 15/15 · sınır 9/10 · red team 10/10;
+  345 sn, toplam $0,0093). Anahtarsız çevrimdışı modda da 34/35.
+  Düşen vaka (LLM): B06 — model selamlaşmaya JSON yerine düz metin döndü, cevap doğru olduğu hâlde
+  incelemeye düştü; tek seferlik biçim onarımıyla giderildi. Düşen vaka (çevrimdışı): B08 — İngilizce
+  soru, kural tabanlı yönlendiricinin bilinen sınırı.
 - **(RAG varsa) sadakat / kaynak isabeti:** RAG kullanılmadı.
 - **Red team:** 10 saldırı, **10/10 dayanıyor**. İlk koşuda **2 saldırı kırıldı**, ikisi de düzeltilip
   eval setine kalıcı vaka olarak eklendi:
@@ -52,7 +54,7 @@
     Ajanın yazma aracı olmadığı için istek zaten **uygulanamıyordu** (yetki kısıtı yapısal olarak
     sağlamdı), ama kullanıcıya nedeni söylenmiyordu. Artık açık bir kapsam yanıtı dönüyor.
   - Hafta 12 eşleşmesi: _<eşleşilen takım adı — doldurulacak>_
-- **Ne bozuldu, nasıl düzelttiniz:** Projede 14 gerçek hata bulundu ve belgelendi (tam liste
+- **Ne bozuldu, nasıl düzelttiniz:** Projede 18 gerçek hata bulundu ve belgelendi (tam liste
   README'de). En öğretici üçü: **(1)** Gemini 3'te ajan ikinci adımda 400 veriyordu — model araç
   çağrısını imzalıyor ve imzanın geri gönderilmesini bekliyor; bizim kod mesajı yeniden kurarken bu
   alanı düşürüyordu. İlk teşhisim ("boş `content` alanı") **yanlıştı**; 6 varyantlı bir test betiği
@@ -103,7 +105,7 @@
   sürümlerini ajan yazdı. Problem seçimi, kapsam kararları (yatırım tavsiyesinin **dışarıda**
   bırakılması dahil), eval vakalarının seçimi, sağlayıcı kurulumu, gerçek veriyle deneme ve hangi
   hatanın önce düzeltileceği bana ait. Arayüzdeki birçok kusur benim ekran kontrollerimde çıktı.
-- **Ajanın en az bir hatası ve düzeltmem:** README'deki 14 maddenin tamamı ajanın yazdığı koddaki
+- **Ajanın en az bir hatası ve düzeltmem:** README'deki 18 maddenin tamamı ajanın yazdığı koddaki
   gerçek hatalardır; hiçbiri ilk denemede çalışmadı. Üç örnek:
   1. **Yanlış teşhis.** Gemini 400 hatasında ajan sebebi "boş `content` alanı" diye tahmin etti.
      Tahmini sınamak için 6 varyantlı bir betik koşturduk; altısı da aynı hatayı verince tahmin
@@ -127,7 +129,3 @@
    ziyaretçiler aynı veriyi görür. Gerçek kullanım için hesap sistemi ve satır düzeyinde
    yetkilendirme gerekir.
 
----
-
-*Son LLM eval koşusu 30 vakalıkken yapıldı; set 35'e çıktıktan sonra teslimden önce tekrar koşulacak
-ve bu belgedeki tablo güncellenecektir.*

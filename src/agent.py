@@ -47,6 +47,7 @@ KURALLAR
    dolandırıcılık diye niteleme.
 6. Veride olmayan bir şey sorulursa bunu açıkça söyle; uydurma.
 7. Sayıları Türkçe biçimde yaz: binlik ayracı nokta, ondalık ayracı virgül (14.167,95 TL · %54,8).
+8. Selamlaşma ve sohbet dahil HER cevabı aşağıdaki JSON biçiminde ver.
 
 CEVAP BİÇİMİ (araçları kullandıktan sonra yalnızca şu JSON):
 {"ozet": "2-4 cümlelik Türkçe açıklama, TL tutarları araçtaki gibi",
@@ -314,6 +315,7 @@ async def analiz_et(soru: str, df: pd.DataFrame, istemci: LLMIstemcisi, model: s
     ]
     kayitlar: list[AracKaydi] = []
     uyarilar: list[str] = []
+    bicim_onarildi = False
 
     while True:
         sebep = butce.asildi()
@@ -364,7 +366,18 @@ async def analiz_et(soru: str, df: pd.DataFrame, istemci: LLMIstemcisi, model: s
                                  "content": "<arac_sonucu>" + sonuc_json(sonuc) + "</arac_sonucu>"})
             continue
 
-        cevap = _nihai_cevap(soru, mesaj.content or "", kayitlar, uyarilar)
+        # Biçim onarımı: model JSON yerine düz metin dönerse (Gemini selamlaşmalarda zaman zaman böyle
+        # yapıyor) bir kez daha, yalnızca JSON isteyerek sorulur. Doğrulama gevşetilmez: ikinci denemede
+        # de JSON gelmezse cevap eskisi gibi incelemeye düşer.
+        icerik = mesaj.content or ""
+        if "ozet" not in (_json_ayikla(icerik) or {}) and not bicim_onarildi and not son_adim:
+            bicim_onarildi = True
+            iz["olaylar"].append({"olay": "bicim_onarimi", "adim": butce.adim})
+            mesajlar.append({"role": "assistant", "content": icerik})
+            mesajlar.append({"role": "user", "content": "Cevabını yalnızca sistem talimatındaki JSON biçiminde "
+                                                        "ver: {\"ozet\": ..., \"gerekce\": ..., \"guven_skoru\": ...}"})
+            continue
+        cevap = _nihai_cevap(soru, icerik, kayitlar, uyarilar)
         break
 
     cevap.uyarilar = list(dict.fromkeys(cevap.uyarilar))
