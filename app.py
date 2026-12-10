@@ -22,7 +22,7 @@ import streamlit as st
 from pydantic import ValidationError
 
 from src import arayuz, db
-from src.agent import Butce, analiz_et, cevrimdisi_analiz, tl
+from src.agent import Butce, analiz_et, cevrimdisi_analiz, kategori_oner, tl
 from src.charts import dagilim_grafigi, grafikleri_olustur, nakit_akisi_grafigi
 from src.client import ayarlari_oku, istemci_olustur, llm_hazir_mi
 from src.schemas import (GELIR_KATEGORILERI, GIDER_KATEGORILERI, DuzenliKayit, FinansalAnalizCevabi,
@@ -69,8 +69,8 @@ with st.sidebar:
         ayar = ayarlari_oku()
         st.markdown(f'<div class="mz-satir" style="margin-bottom:.8rem">'
                     f'<div class="mz-ikon gelir">🟢</div><div class="mz-satir-govde">'
-                    f'<div class="mz-satir-ad" style="font-size:.88rem">{ayar.model}</div>'
-                    f'<div class="mz-satir-alt">{ayar.saglayici} · bağlı</div></div></div>',
+                    f'<div class="mz-satir-ad" style="font-size:.88rem">{arayuz.kacis(ayar.model)}</div>'
+                    f'<div class="mz-satir-alt">{arayuz.kacis(ayar.saglayici)} · bağlı</div></div></div>',
                     unsafe_allow_html=True)
     else:
         st.markdown('<div class="mz-satir" style="margin-bottom:.8rem">'
@@ -106,7 +106,7 @@ with st.sidebar:
 
 arayuz.baslik_cubugu(bugun)
 sek_ozet, sek_kayit, sek_duzenli, sek_sor, sek_gizlilik = st.tabs(
-    ["📊 Özet", "💸 Kayıtlar", "🔁 Düzenli Kayıtlar", "🤖 MizanAI'a Sor", "🔒 Gizlilik ve Veri"])
+    ["Özet", "Kayıtlar", "Düzenli Kayıtlar", "MizanAI'a Sor", "Gizlilik ve Veri"])
 
 
 # ----------------------------------------------------------------- 1) özet
@@ -190,6 +190,30 @@ with sek_kayit:
                     st.info("Açıklamadaki kişisel veri maskelendi.", icon="🔒")
                 st.success(f"Kaydedildi: {girdi.kategori} · {tl(girdi.tutar)}")
                 st.rerun()
+
+        with st.expander("Kategoriden emin değil misiniz? MizanAI önersin"):
+            st.caption("Model yalnızca **öneri** üretir; kategoriyi siz seçersiniz. Düşük güvenli öneriler "
+                       "⚠️ ile işaretlenir.")
+            on_metin = st.text_input("Harcama açıklaması", key="oneri_metin",
+                                     placeholder="ör. Migros alışverişi")
+            on_tutar = st.number_input("Tutar (TL)", min_value=0.0, step=10.0, value=100.0,
+                                       format="%.2f", key="oneri_tutar")
+            if st.button("Kategori öner", use_container_width=True, disabled=not llm_hazir_mi(),
+                         help=None if llm_hazir_mi() else "Bu özellik için .env'de LLM ayarı gerekir."):
+                if on_metin.strip():
+                    ayar = ayarlari_oku()
+                    with st.spinner("Öneriliyor…"):
+                        oneri = asyncio.run(kategori_oner(
+                            on_metin, on_tutar, GIDER_KATEGORILERI if tur == "gider" else GELIR_KATEGORILERI,
+                            istemci_olustur(ayar), ayar.model))
+                    kutu = st.warning if oneri.needs_review else st.success
+                    kutu(f"**{oneri.kategori.value}** · güven {oneri.guven_skoru:.2f}\n\n{oneri.gerekce}",
+                         icon="⚠️" if oneri.needs_review else "💡")
+                    if oneri.needs_review:
+                        st.caption("Güven eşiğin (0,65) altında — kategoriyi kendiniz doğrulayın.")
+                    st.caption("Öneriyi beğendiyseniz yukarıdaki formda aynı kategoriyi seçip kaydedin.")
+                else:
+                    st.error("Önce bir açıklama yazın.")
 
         st.divider()
         c1, c2 = st.columns(2)
@@ -291,8 +315,8 @@ with sek_duzenli:
             st.markdown(
                 f'<div class="mz-satir"><div class="mz-ikon {sinif}">{ikon}</div>'
                 f'<div class="mz-satir-govde">'
-                f'<div class="mz-satir-ad">{k.ad} &nbsp;{rozetler}</div>'
-                f'<div class="mz-satir-alt">{k.kategori} · her ayın {k.ayin_gunu}\'i · '
+                f'<div class="mz-satir-ad">{arayuz.kacis(k.ad)} &nbsp;{rozetler}</div>'
+                f'<div class="mz-satir-alt">{arayuz.kacis(k.kategori)} · her ayın {k.ayin_gunu}\'i · '
                 f'{k.baslangic}{" → " + k.bitis if k.bitis else " →"} · {sure}</div>'
                 f'{arayuz.ilerleme_cubugu(uretilen, toplam) if toplam else ""}</div>'
                 f'<div class="mz-satir-tutar {k.tur}">'

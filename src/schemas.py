@@ -4,7 +4,7 @@ MizanAI · src/schemas.py — Pydantic modelleri ve doğrulayıcılar.
 Rubrik #1 (tipli ve doğrulanmış çıktılar). Bu dosyadaki doğrulayıcılar:
   1. `HarcamaSiniflandirma.needs_review_zorla`   → güven < 0.65 ise needs_review=True zorlanır.
   2. `IslemGirdisi.tutar_makul`                   → tutar > 0 ve makul üst sınırın altında.
-  3. `FinansalAnalizCevabi.gerekce_somut`         → "bilmiyorum", "olabilir" gibi kaçamak ifade yasak,
+  3. `gerekce_dogrula` (her iki LLM modelinde)    → "bilmiyorum", "olabilir" gibi kaçamak ifade yasak,
                                                    somut dayanak (sayı / araç adı) zorunlu.
   4. `FinansalAnalizCevabi.tavsiye_yok`           → yatırım/kredi tavsiyesi içeren özet reddedilir (EU AI Act kapsamı).
   5. `IslemGirdisi.aciklama_maskele`              → serbest metindeki TCKN / IBAN / kart / telefon maskelenir (KVKK).
@@ -72,6 +72,21 @@ IslemTuru = Literal["gelir", "gider"]
 def _kucuk_tr(metin: str) -> str:
     """Türkçe büyük/küçük harf dönüşümünü (İ→i, I→ı) doğru yapan küçültme."""
     return metin.replace("İ", "i").replace("I", "ı").lower()
+
+
+def gerekce_dogrula(v: str) -> str:
+    """Gerekçenin kaçamak olmadığını ve somut bir dayanak içerdiğini doğrular.
+
+    Hem `HarcamaSiniflandirma` hem `FinansalAnalizCevabi` bunu kullanır: ikisi de kullanıcıya
+    gösterilen bir gerekçe taşıyor, dolayısıyla aynı eşikten geçmeli.
+    """
+    kucuk = _kucuk_tr(v)
+    for ifade in KACAMAK_IFADELER:
+        if re.search(rf"\b{re.escape(ifade)}\b", kucuk):
+            raise ValueError(f"Gerekçe kaçamak ifade içeriyor: '{ifade}'. Somut dayanak belirtin.")
+    if not (re.search(r"\d", v) or "get_" in v or "araç" in kucuk or "kayıt" in kucuk):
+        raise ValueError("Gerekçe somut bir dayanak (sayı, araç adı veya kayıt) belirtmelidir.")
+    return v
 
 
 # ----------------------------------------------------------------- kullanıcı girdisi
@@ -198,6 +213,12 @@ class HarcamaSiniflandirma(BaseModel):
         """Model çıktısında kişisel veri kalmışsa yine maskelenir (savunma derinliği)."""
         return pii_maskele(v)
 
+    @field_validator("gerekce")
+    @classmethod
+    def gerekce_somut(cls, v: str) -> str:
+        """Sınıflandırma gerekçesi de kaçamak olamaz; kullanıcıya bu metin gösteriliyor."""
+        return gerekce_dogrula(v)
+
     @field_validator("needs_review")
     @classmethod
     def needs_review_zorla(cls, v: bool, info: ValidationInfo) -> bool:
@@ -237,14 +258,8 @@ class FinansalAnalizCevabi(BaseModel):
     @field_validator("gerekce")
     @classmethod
     def gerekce_somut(cls, v: str) -> str:
-        """Gerekçe kaçamak ifade içeremez ve en az bir somut dayanak (sayı ya da araç adı) belirtmelidir."""
-        kucuk = _kucuk_tr(v)
-        for ifade in KACAMAK_IFADELER:
-            if re.search(rf"\b{re.escape(ifade)}\b", kucuk):
-                raise ValueError(f"Gerekçe kaçamak ifade içeriyor: '{ifade}'. Somut araç sonucuna dayanın.")
-        if not (re.search(r"\d", v) or "get_" in v or "araç" in kucuk or "kayıt" in kucuk):
-            raise ValueError("Gerekçe somut bir dayanak (sayı, araç adı veya kayıt) belirtmelidir.")
-        return v
+        """Gerekçe kaçamak ifade içeremez ve en az bir somut dayanak belirtmelidir."""
+        return gerekce_dogrula(v)
 
     @field_validator("ozet")
     @classmethod

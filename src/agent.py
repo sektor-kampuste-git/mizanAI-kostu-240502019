@@ -29,7 +29,7 @@ import pandas as pd
 from pydantic import ValidationError
 
 from src.guvenlik import KAPSAM_DISI_MESAJI, injection_supheli, kapsam_kontrol, pii_maskele
-from src.schemas import AracKaydi, FinansalAnalizCevabi
+from src.schemas import AracKaydi, FinansalAnalizCevabi, HarcamaSiniflandirma, Kategori
 from src.tools import ARAC_SEMALARI, arac_calistir, ay_etiketi, sayilari_dogrula, sonuc_json
 
 log = logging.getLogger("mizanai.agent")
@@ -425,6 +425,49 @@ def _nihai_cevap(soru: str, icerik: str, kayitlar: list[AracKaydi], uyarilar: li
 def metindeki_sayi_var(metin: str) -> bool:
     """Metinde 12'den büyük bir sayı (tutar/yüzde olabilecek) geçiyor mu?"""
     return any(float(x) > 12 for x in re.findall(r"\d+(?:[.,]\d+)?", metin.replace(".", "").replace(",", ".")))
+
+
+# ----------------------------------------------------------------- kategori önerisi
+SINIFLANDIRMA_PROMPTU = """Bir harcama açıklamasını verilen kategorilerden birine yerleştir.
+
+Kurallar
+- Yalnızca listedeki kategorilerden birini seç.
+- Emin değilsen güven skorunu düşük ver; uydurma gerekçe yazma.
+- Gerekçede somut dayanak göster (açıklamadaki hangi kelime, hangi tutar).
+- "bilmiyorum", "olabilir", "sanırım" gibi kaçamak ifadeler kullanma.
+
+Yalnızca şu JSON'u döndür:
+{"kategori": "<listeden biri>", "guven_skoru": 0.0-1.0, "gerekce": "<tek cümle, somut>"}"""
+
+
+async def kategori_oner(aciklama: str, tutar: float, kategoriler: list[str], istemci: LLMIstemcisi,
+                        model: str) -> HarcamaSiniflandirma:
+    """Serbest metinli bir harcama açıklaması için kategori önerir (öneri üretir, kullanıcı karar verir).
+
+    Çıktı `HarcamaSiniflandirma` ile doğrulanır: güven 0,65'in altındaysa `needs_review` zorla True olur,
+    kaçamak gerekçe reddedilir. Model hata verir ya da doğrulamadan geçemezse "Diğer" kategorisinde,
+    düşük güvenli ve incelemeye işaretli bir öneri döner — arayüz yine de kullanıcıya seçtirir.
+    """
+    aciklama = pii_maskele(aciklama.strip())[:200]
+    yedek = HarcamaSiniflandirma(
+        aciklama=aciklama, kategori=Kategori.DIGER, tutar=tutar, guven_skoru=0.0,
+        gerekce="Model önerisi alınamadı; kategoriyi kendiniz seçin (0 araç çağrısı).", needs_review=True)
+    try:
+        yanit = await istemci.chat.completions.create(
+            model=model, temperature=0, max_tokens=200,
+            messages=[{"role": "system", "content": SINIFLANDIRMA_PROMPTU},
+                      {"role": "user", "content": f"Kategoriler: {', '.join(kategoriler)}\n"
+                                                  f"Açıklama: {aciklama}\nTutar: {tutar} TL"}])
+        veri = _json_ayikla(yanit.choices[0].message.content or "") or {}
+        return HarcamaSiniflandirma(
+            aciklama=aciklama, kategori=veri["kategori"], tutar=tutar,
+            guven_skoru=float(veri.get("guven_skoru", 0.5)), gerekce=str(veri.get("gerekce", "")))
+    except (ValidationError, KeyError, ValueError, TypeError) as hata:
+        log.warning("SINIFLANDIRMA doğrulanamadı: %s", hata)
+        return yedek
+    except Exception as hata:                      # noqa: BLE001 — sağlayıcı hataları çeşitli
+        log.error("SINIFLANDIRMA model hatası: %r", hata)
+        return yedek
 
 
 # ----------------------------------------------------------------- çevrimdışı mod
