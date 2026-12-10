@@ -163,3 +163,24 @@ def test_elle_girilen_kayit_duzenli_sayilmaz(db_dosyasi):
     df = db.islemleri_getir(db_dosyasi)
     kaynak = df["duzenli_id"].map(lambda x: "düzenli" if pd.notna(x) else "elle").tolist()
     assert sorted(kaynak) == ["düzenli", "elle"]
+
+
+def test_sablon_adi_html_olarak_calismaz():
+    """Güvenlik: kartlar unsafe_allow_html ile çizildiği için serbest metin kaçışlanmalı.
+
+    Uygulamada kullanıcı ayrımı yok — herkes aynı veritabanını görür — dolayısıyla bir ziyaretçinin
+    yazdığı `<img src=x onerror=...>` diğerlerinin tarayıcısında çalışırdı (kalıcı XSS).
+    """
+    from src import arayuz
+    zararli = '<img src=x onerror="alert(1)">'
+    k = _maas(ad=zararli)
+    assert k.ad == zararli                       # veri olduğu gibi saklanır
+    guvenli = arayuz.kacis(k.ad)
+    assert "<img" not in guvenli and "&lt;img" in guvenli
+    assert '"' not in guvenli.replace("&quot;", "")
+
+
+def test_kacis_normal_metni_bozmaz():
+    """Türkçe karakterler ve noktalama kaçıştan etkilenmemeli."""
+    from src import arayuz
+    assert arayuz.kacis("Araba kredisi taksiti · 12/24") == "Araba kredisi taksiti · 12/24"
