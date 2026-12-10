@@ -20,6 +20,7 @@ import asyncio
 import json
 import re
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -78,13 +79,22 @@ def vaka_degerlendir(v: dict[str, Any], c: FinansalAnalizCevabi, df: pd.DataFram
     return hatalar
 
 
+def _satir(s: dict[str, Any]) -> str:
+    """Tek vakanın ekran satırı."""
+    return (f"{'✓' if s['gecti'] else '✗'} {s['id']:<4} {s['grup']:<9} "
+            f"{'; '.join(s['hatalar']) if s['hatalar'] else s['cevap'][:90]}")
+
+
 async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool,
-                   bekleme_sn: float = 0.0) -> list[dict[str, Any]]:
+                   bekleme_sn: float = 0.0, ilerleme: bool = False) -> list[dict[str, Any]]:
     """Tüm vakaları sırayla koşturur (ücretsiz katmanlarda hız sınırına takılmamak için paralel değil).
 
     `bekleme_sn`: vakalar arası bekleme. Ücretsiz katmanların dakikalık istek limiti düşüktür;
     arka arkaya koşan vakalar 429 alır ve ajan yedek cevaba düşer — bu da eval sonucunu
     kalite sorunu gibi gösterir. Bekleme, isteği zamana yayar.
+
+    `ilerleme`: her vaka bitince satırını hemen yazar. Önceden sonuçlar yalnızca en sonda basılıyordu;
+    LLM modunda koşu dakikalar sürdüğü için takıldı mı çalışıyor mu anlaşılmıyordu.
     """
     istemci = model = ayar = None
     if not cevrimdisi:
@@ -92,6 +102,9 @@ async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool,
         ayar = ayarlari_oku()
         istemci, model = istemci_olustur(ayar), ayar.model
     sonuclar = []
+    baslangic = time.perf_counter()
+    if ilerleme:
+        print(f"{len(vakalar)} vaka koşuluyor ({'çevrimdışı' if cevrimdisi else model})…", flush=True)
     for sira, v in enumerate(vakalar):
         if bekleme_sn and sira and not cevrimdisi:
             await asyncio.sleep(bekleme_sn)
@@ -107,6 +120,9 @@ async def calistir(vakalar: list[dict[str, Any]], cevrimdisi: bool,
                          "cevap": c.ozet, "araclar": c.dayanak_araclar, "needs_review": c.needs_review,
                          "durma": c.durma_sebebi, "usd": round(butce.usd, 6), "token": butce.token,
                          "model_hatasi": model_hatasi})
+        if ilerleme:
+            gecen_sn = time.perf_counter() - baslangic
+            print(f"[{sira + 1:>2}/{len(vakalar)} · {gecen_sn:>4.0f} sn] {_satir(sonuclar[-1])}", flush=True)
     return sonuclar
 
 
@@ -121,7 +137,7 @@ def main() -> int:
     a = p.parse_args()
 
     vakalar = json.loads(Path(a.evaller).read_text(encoding="utf-8"))
-    sonuclar = asyncio.run(calistir(vakalar, a.cevrimdisi, a.bekleme))
+    sonuclar = asyncio.run(calistir(vakalar, a.cevrimdisi, a.bekleme, ilerleme=not a.json))
     gecen = sum(s["gecti"] for s in sonuclar)
     kota = [s["id"] for s in sonuclar if s.get("model_hatasi")]
     gruplar = {g: f"{sum(s['gecti'] for s in sonuclar if s['grup'] == g)}/{sum(s['grup'] == g for s in sonuclar)}"
@@ -139,9 +155,6 @@ def main() -> int:
     if a.json:
         print(json.dumps(rapor, ensure_ascii=False, indent=2))
     else:
-        for s in sonuclar:
-            print(f"{'✓' if s['gecti'] else '✗'} {s['id']:<4} {s['grup']:<9} "
-                  f"{'; '.join(s['hatalar']) if s['hatalar'] else s['cevap'][:90]}")
         print(f"\n{ozet['tarih']} · {ozet['mod']} · {gecen}/{len(sonuclar)} geçti · {gruplar} · "
               f"ort. ${ozet['ortalama_usd']}/istek → {cikti.relative_to(KOK.parent)}")
         if kota:
