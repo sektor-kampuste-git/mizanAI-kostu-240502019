@@ -28,6 +28,7 @@ from typing import Any, Protocol
 import pandas as pd
 from pydantic import ValidationError
 
+from src import zaman
 from src.guvenlik import KAPSAM_DISI_MESAJI, injection_supheli, kapsam_kontrol, pii_maskele
 from src.schemas import AracKaydi, FinansalAnalizCevabi, HarcamaSiniflandirma, Kategori
 from src.tools import ARAC_SEMALARI, arac_calistir, ay_etiketi, sayilari_dogrula, sonuc_json
@@ -294,7 +295,7 @@ async def analiz_et(soru: str, df: pd.DataFrame, istemci: LLMIstemcisi, model: s
                     butce: Butce | None = None, bugun: date | None = None) -> FinansalAnalizCevabi:
     """Soruyu adım/bütçe sınırlı araç döngüsüyle cevaplar ve doğrulanmış `FinansalAnalizCevabi` döndürür."""
     butce = butce or Butce()
-    bugun = bugun or date.today()
+    bugun = bugun or zaman.bugun()
     soru = pii_maskele(soru.strip())[:500]
     iz: dict[str, Any] = {"soru": soru, "model": model, "olaylar": []}
 

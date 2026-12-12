@@ -16,12 +16,13 @@ import random
 import sqlite3
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Iterator
 
 import pandas as pd
 
+from src import zaman
 from src.schemas import DuzenliKayit, IslemGirdisi
 
 VARSAYILAN_DB = Path(__file__).resolve().parent.parent / "data" / "mizan.db"
@@ -116,7 +117,7 @@ def islem_ekle(girdi: IslemGirdisi, yol: Path | str | None = None) -> int:
         imlec = con.execute(
             "INSERT INTO islemler (tarih, tur, kategori, tutar, aciklama, olusturma) VALUES (?, ?, ?, ?, ?, ?)",
             (girdi.tarih.isoformat(), girdi.tur, girdi.kategori, girdi.tutar, girdi.aciklama,
-             datetime.now().isoformat(timespec="seconds")),
+             zaman.simdi().isoformat()),
         )
         return int(imlec.lastrowid or 0)
 
@@ -182,7 +183,7 @@ def duzenli_ekle(kayit: DuzenliKayit, yol: Path | str | None = None) -> int:
             "INSERT INTO duzenli_kayitlar (ad, tur, kategori, tutar, ayin_gunu, baslangic, bitis, aktif, "
             "olusturma) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (kayit.ad, kayit.tur, kayit.kategori, kayit.tutar, kayit.ayin_gunu, kayit.baslangic, kayit.bitis,
-             int(kayit.aktif), datetime.now().isoformat(timespec="seconds")),
+             int(kayit.aktif), zaman.simdi().isoformat()),
         )
         return int(imlec.lastrowid or 0)
 
@@ -222,10 +223,10 @@ def duzenli_kayitlari_isle(yol: Path | str | None = None, bugun: date | None = N
     dolayısıyla uygulama her açıldığında güvenle çağrılabilir. Geçmişe dönük de çalışır — başlangıcı eski
     bir tarih olan şablon, aradaki tüm ayları tek seferde üretir.
     """
-    bugun = bugun or date.today()
+    bugun = bugun or zaman.bugun()
     bu_ay = f"{bugun.year:04d}-{bugun.month:02d}"
     eklenenler: list[dict[str, Any]] = []
-    simdi = datetime.now().isoformat(timespec="seconds")
+    simdi = zaman.simdi().isoformat()
 
     with baglan(yol) as con:
         sablonlar = con.execute(
@@ -272,7 +273,7 @@ def verileri_disa_aktar(yol: Path | str | None = None) -> dict[str, Any]:
         duzenli = [dict(zip(DUZENLI_KOLONLAR, r)) for r in con.execute(
             f"SELECT {', '.join(DUZENLI_KOLONLAR)} FROM duzenli_kayitlar ORDER BY id")]
     return {
-        "disa_aktarma_tarihi": datetime.now().isoformat(timespec="seconds"),
+        "disa_aktarma_tarihi": zaman.simdi().isoformat(),
         "aciklama": "MizanAI'da saklanan tüm verileriniz. Serbest metin alanları KVKK gereği kayıt anında "
                     "maskelenmiştir.",
         "islem_sayisi": len(islemler), "duzenli_kayit_sayisi": len(duzenli),
@@ -301,7 +302,7 @@ def demo_verisi_olustur(bitis: date | None = None, ay_sayisi: int = 3, tohum: in
     Kişisel veri içermez (KVKK).
     """
     rnd = random.Random(tohum)
-    bitis = bitis or date.today()
+    bitis = bitis or zaman.bugun()
     kayitlar: list[IslemGirdisi] = []
     yil, ay = bitis.year, bitis.month
     aylar: list[tuple[int, int]] = []
@@ -339,7 +340,7 @@ def demo_verisi_yukle(yol: Path | str | None = None, bitis: date | None = None) 
     """Demo kayıtlarını veritabanına ekler ve eklenen kayıt sayısını döndürür."""
     kayitlar = demo_verisi_olustur(bitis=bitis)
     with baglan(yol) as con:
-        simdi = datetime.now().isoformat(timespec="seconds")
+        simdi = zaman.simdi().isoformat()
         con.executemany(
             "INSERT INTO islemler (tarih, tur, kategori, tutar, aciklama, olusturma) VALUES (?, ?, ?, ?, ?, ?)",
             [(k.tarih.isoformat(), k.tur, k.kategori, k.tutar, k.aciklama, simdi) for k in kayitlar],

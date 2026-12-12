@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 from pydantic import ValidationError
 
+from src import zaman
 from src.schemas import GUVEN_ESIGI, FinansalAnalizCevabi, HarcamaSiniflandirma, IslemGirdisi
 
 
@@ -88,7 +89,7 @@ def test_aciklamadaki_kisisel_veri_maskelenir():
 
 def test_gelecek_tarih_reddedilir():
     with pytest.raises(ValidationError, match="Gelecek"):
-        IslemGirdisi(tarih=date.today() + timedelta(days=1), tur="gider", kategori="Market", tutar=10)
+        IslemGirdisi(tarih=zaman.bugun() + timedelta(days=1), tur="gider", kategori="Market", tutar=10)
 
 
 def test_gecersiz_kategori_ve_tur_reddedilir():
