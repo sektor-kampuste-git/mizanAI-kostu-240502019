@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
+from src import zaman
 from src.guvenlik import pii_maskele
 
 AY_ADLARI: dict[str, int] = {
@@ -53,7 +54,7 @@ def ay_coz(ifade: str | None, bugun: date | None = None) -> str:
 
     Göreli tarihleri de LLM değil bu fonksiyon çözer. Tanınmayan ifadede ValueError fırlatır.
     """
-    bugun = bugun or date.today()
+    bugun = bugun or zaman.bugun()
     s = (ifade or "bu_ay").strip().replace("İ", "i").replace("I", "ı").lower().replace("_", " ")
     if s in ("bu ay", "bu", "mevcut ay", "içinde bulunduğumuz ay", "bugün"):
         return f"{bugun.year:04d}-{bugun.month:02d}"
@@ -142,7 +143,7 @@ def get_month_comparison(df: pd.DataFrame, ay: str = "bu_ay", karsilastirma_ay: 
     İçinde bulunulan ay henüz bitmediyse ayrıca "aynı dönem" karşılaştırması yapılır (ör. ayın ilk 11 günü
     vs. geçen ayın ilk 11 günü); yarım ayı tam ayla kıyaslamak yanıltıcı olur.
     """
-    bugun = bugun or date.today()
+    bugun = bugun or zaman.bugun()
     try:
         ay_k = ay_coz(ay, bugun)
         onceki = ay_coz(karsilastirma_ay, bugun) if karsilastirma_ay else onceki_ay(ay_k)

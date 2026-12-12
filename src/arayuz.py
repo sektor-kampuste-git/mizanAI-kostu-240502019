@@ -17,11 +17,12 @@ yapısal olarak ortadan kalkıyor.
 from __future__ import annotations
 
 import html
-from datetime import date, datetime
+from datetime import date
 
 import streamlit as st
 
 from src.charts import GELIR, GIDER, MAVI
+from src.zaman import simdi
 
 GUN_ADI_TR: dict[int, str] = {0: "Pazartesi", 1: "Salı", 2: "Çarşamba", 3: "Perşembe", 4: "Cuma",
                               5: "Cumartesi", 6: "Pazar"}
@@ -180,7 +181,7 @@ def _saat(bugun: date) -> None:
     çözümü ayrı bir iframe açtığı için sayfanın renklerini miras alamıyor ve temayla uyumsuz kalıyordu.
     """
     st.markdown(f'<div class="mz-tarih"><div class="mz-tarih-gun">{tarih_metni(bugun)}</div>'
-                f'<div class="mz-tarih-saat">{datetime.now().strftime("%H:%M:%S")}</div></div>',
+                f'<div class="mz-tarih-saat">{simdi().strftime("%H:%M:%S")}</div></div>',
                 unsafe_allow_html=True)
 
 
@@ -241,4 +242,4 @@ def bolum_basligi(metin: str) -> None:
 
 def son_guncelleme() -> str:
     """Sayfanın en son ne zaman hesaplandığı (sunucu saati)."""
-    return datetime.now().strftime("%H:%M:%S")
+    return simdi().strftime("%H:%M:%S")

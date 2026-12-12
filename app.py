@@ -19,14 +19,13 @@ import os
 import tempfile
 import time
 import uuid
-from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 from pydantic import ValidationError
 
-from src import arayuz, db
+from src import arayuz, db, zaman
 from src.agent import Butce, analiz_et, cevrimdisi_analiz, kategori_oner, tl
 from src.charts import dagilim_grafigi, grafikleri_olustur, nakit_akisi_grafigi
 from src.client import ayarlari_oku, istemci_olustur, llm_hazir_mi
@@ -86,14 +85,14 @@ if HERKESE_ACIK:
         _eski_oturumlari_temizle()
         st.session_state["db_yolu"] = str(_DEMO_KLASORU / f"mizan_{uuid.uuid4().hex}.db")
         db.oturum_yolu_ayarla(st.session_state["db_yolu"])
-        db.demo_verisi_yukle(bitis=date.today())
+        db.demo_verisi_yukle(bitis=zaman.bugun())
     db.oturum_yolu_ayarla(st.session_state["db_yolu"])
     st.info("**Herkese açık demo.** Sentetik verilerle başlar; eklediğiniz kayıtlar yalnızca bu tarayıcı "
             "oturumunda tutulur, başka ziyaretçiler göremez ve 24 saat içinde silinir. "
             "Lütfen gerçek kişisel veya finansal bilgi girmeyin.", icon="🔒")
 
 # ----------------------------------------------------------------- veri ve otomatik işleme
-bugun = date.today()
+bugun = zaman.bugun()
 yeni_kayitlar = db.duzenli_kayitlari_isle(bugun=bugun)   # idempotent: işlenmiş aylar tekrar yazılmaz
 df = db.islemleri_getir()
 sablonlar = db.duzenli_getir()

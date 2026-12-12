@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from src import zaman
 from src.guvenlik import pii_maskele
 
 # ----------------------------------------------------------------- sabitler
@@ -113,7 +114,7 @@ class IslemGirdisi(BaseModel):
     @classmethod
     def tarih_gelecekte_degil(cls, v: date) -> date:
         """Gelecek tarihli kayıt kabul edilmez (bütçe planlama bu sistemin kapsamı dışında)."""
-        if v > date.today():
+        if v > zaman.bugun():
             raise ValueError("Gelecek tarihli işlem girilemez.")
         return v
 

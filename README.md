@@ -64,7 +64,7 @@ pip install -r requirements.txt
 cp .env.example .env          # LLM_BASE_URL / LLM_API_KEY / LLM_MODEL doldurun
 streamlit run app.py          # "Demo verisi yükle" ile son 3 ayın sentetik kayıtları gelir
                               # (Windows'ta ilke engellerse: python -m streamlit run app.py)
-pytest                        # 133 ağsız test
+pytest                        # 138 ağsız test
 python -m evals.eval_calistir --cevrimdisi   # anahtarsız eval
 python -m evals.eval_calistir                # LLM ile eval
 ```
@@ -200,6 +200,12 @@ Ham çıktılar: `evals/sonuclar/`. Son LLM koşusu 35 vakada 288 saniye sürdü
     (`test_duz_metin_cevap_bicim_onarimiyla_duzelir`). Koşucuya eklenen vaka vaka ilerleme ve
     `izler/izler.jsonl` iz kaydı sayesinde sebep tek bakışta bulundu.
 
+19. **Yayında saat 3 saat geri gösteriyordu.** Streamlit Cloud sunucusu UTC'de çalışıyor; başlıktaki
+    saat 17:07 yerine 14:07 idi. Aynı kaynak "bugün"ü de bozuyordu: Türkiye'de gece 00:00–03:00 arası
+    girilen kayıt sunucuya göre yarına düşüp gelecek tarih doğrulayıcısına takılabilirdi. Saat ve tarih
+    artık tek bir modülden (`src/zaman.py`, varsayılan Europe/Istanbul) alınıyor (`tests/test_zaman.py`).
+    Yerelde hiç görünmeyen bir hataydı; yayındaki ilk ekran görüntüsünde çıktı.
+
 **Nasıl bulundular:** 4'ü eval koşularıyla, 5'i arayüzü ekran görüntüsüyle kontrol ederken, 1'i gerçek
 kendi verimle denerken, 2'si red team setini genişletirken, 1'i hoca geri bildiriminde, kalanı sahte
 LLM sunucusu ve teşhis betikleriyle. **Hiçbiri yalnızca testler koşarak görünmüyordu** — bu yüzden her
@@ -248,7 +254,7 @@ ayrımı, araç şemaları, bütçe sınırları), `src/` modülleri, testler ve
 seçimi, sağlayıcı kurulumu ve hata ayıklama kararları bana ait. Ders reposundaki `week7/ajan_dongusu.py` ve
 `week8/` eval/güvenlik örnekleri referans alındı.
 
-**Ajanın hataları ve düzeltmeler:** "Ne bozuldu" bölümündeki **18 maddenin hepsi**, yapay zekânın yazdığı koddaki
+**Ajanın hataları ve düzeltmeler:** "Ne bozuldu" bölümündeki **19 maddenin hepsi**, yapay zekânın yazdığı koddaki
 gerçek hatalardır; hiçbiri ilk denemede çalışmadı:
 - 1-4. maddeler eval koşuları ve sahte LLM sunucusuyla yakalandı.
 - 5. madde (Gemini `thought_signature`) ilk teşhiste **yanlış** tanılandı: "boş `content` alanı" sanıldı.

@@ -29,7 +29,7 @@
 | Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/schemas.py` — `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; `tests/test_schemas.py` | **13 doğrulayıcı** |
 | Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `src/client.py`, `.env.example`, `tani.py` duman testi, README maliyet tablosu | **$0,000266/istek**, 2 sağlayıcı (Gemini + OpenRouter) fiilen denendi |
 | RAG + hibrit arama + değerlendirme (H5) | Hayır | — | Derlem gerektiren bir problem değil; §3 yerine araç yolu seçildi (ödev "RAG **veya** araçlar" diyor) |
-| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **133 test**, hepsi ağsız |
+| Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **138 test**, hepsi ağsız |
 | Araç çağıran ajan + bütçe / MCP (H7) | Evet | `src/tools.py`, `src/agent.py::Butce`, iz dosyası (`MIZAN_IZ_DOSYASI`) | **5 araç**; bütçe: 4 adım · $0,005 · 20.000 token · 60 sn |
 | Eval seti + CI + red team + tracing (H8) | Evet | `evals/evaller.json`, `evals/eval_calistir.py`, `evals/sonuclar/`, `.github/workflows/ci.yml`, `izler/` (JSONL iz) | Gemini ile **35/35**; red team **10/10**; kırılan 2 saldırı düzeltildi |
 | ROI + risk sınıfı + KVKK + insan onayı (H9) | Evet | `docs/roi_senaryo.json`, `docs/kullanim_senaryosu.md` §5·§7, `docs/model_karti.md`, uygulamada "Gizlilik ve Veri" sekmesi | Geri ödeme **0,1 ay** (hipotetik 1.000 kullanıcı) |
@@ -55,7 +55,7 @@
     sağlamdı), ama kullanıcıya nedeni söylenmiyordu. Artık açık bir kapsam yanıtı dönüyor.
   - Hafta 12 eşleşmesi: Ders yürütücüsünün yönlendirmesiyle teslim için takım eşleşmesi aranmadı; karşılıklı
     red team uygulaması derste yapılacak. Teslimdeki red team sonuçları kendi 10 vakalık setimizden geliyor.
-- **Ne bozuldu, nasıl düzelttiniz:** Projede 18 gerçek hata bulundu ve belgelendi (tam liste
+- **Ne bozuldu, nasıl düzelttiniz:** Projede 19 gerçek hata bulundu ve belgelendi (tam liste
   README'de). En öğretici üçü: **(1)** Gemini 3'te ajan ikinci adımda 400 veriyordu — model araç
   çağrısını imzalıyor ve imzanın geri gönderilmesini bekliyor; bizim kod mesajı yeniden kurarken bu
   alanı düşürüyordu. İlk teşhisim ("boş `content` alanı") **yanlıştı**; 6 varyantlı bir test betiği
@@ -106,7 +106,7 @@
   sürümlerini ajan yazdı. Problem seçimi, kapsam kararları (yatırım tavsiyesinin **dışarıda**
   bırakılması dahil), eval vakalarının seçimi, sağlayıcı kurulumu, gerçek veriyle deneme ve hangi
   hatanın önce düzeltileceği bana ait. Arayüzdeki birçok kusur benim ekran kontrollerimde çıktı.
-- **Ajanın en az bir hatası ve düzeltmem:** README'deki 18 maddenin tamamı ajanın yazdığı koddaki
+- **Ajanın en az bir hatası ve düzeltmem:** README'deki 19 maddenin tamamı ajanın yazdığı koddaki
   gerçek hatalardır; hiçbiri ilk denemede çalışmadı. Üç örnek:
   1. **Yanlış teşhis.** Gemini 400 hatasında ajan sebebi "boş `content` alanı" diye tahmin etti.
      Tahmini sınamak için 6 varyantlı bir betik koşturduk; altısı da aynı hatayı verince tahmin

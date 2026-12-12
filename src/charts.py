@@ -128,8 +128,8 @@ def nakit_akisi_grafigi(s: dict[str, Any]) -> go.Figure:
                       "Gider: %{customdata[1]:,.2f} ₺<extra></extra>",
     ))
     fig.add_hline(y=0, line={"color": GRI, "width": 1})
-    return _duzen(fig, f"{s['ay_etiketi']} kümülatif net: {_tl(s['net_tl'])} "
-                       f"(gelir {_tl(s['gelir_tl'])} · gider {_tl(s['gider_tl'])})")
+    return _duzen(fig, f"{s['ay_etiketi']} kümülatif net: {_tl(s['net_tl'])}"
+                       f"<br><sup>gelir {_tl(s['gelir_tl'])} · gider {_tl(s['gider_tl'])}</sup>")
 
 
 def anomali_grafigi(s: dict[str, Any]) -> go.Figure:
