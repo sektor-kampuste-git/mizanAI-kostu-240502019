@@ -15,7 +15,8 @@
 - **Tek cümle:** Kendi bütçesini tutan bireyler ve küçük işletmeler için, gelir/gider kayıtları
   üzerindeki Türkçe soruları **sayıları deterministik Python ile hesaplayıp** modele yalnızca
   açıklatarak cevaplayan bir karar destek uygulaması.
-- **Canlı demo URL:** _<doldurulacak — Streamlit Community Cloud>_
+- **Canlı demo URL:** https://mizanai-240502019.streamlit.app/ (Streamlit Community Cloud; giriş gerektirmez. Herkese açık
+  demo modunda her ziyaretçi kendi geçici veritabanını kullanır, kayıtlar başkalarına görünmez.)
 - **Demo video (≤2 dk 30 sn):** _<doldurulacak>_
 - **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)

@@ -3,7 +3,8 @@
 Günlük gelir/giderlerinizi kaydedin, sonra Türkçe sorun: **"Bu ay geçen aydan kaç lira fazla harcadım?"**
 MizanAI farkı deterministik Python/Pandas araçlarıyla hesaplar, grafiğini çizer ve dil modeliyle Türkçe açıklar.
 
-- **Demo:** _<Streamlit Cloud URL'si buraya>_ · **Video (≤2 dk 30 sn):** _<link>_
+- **Canlı demo:** [mizanai-240502019.streamlit.app](https://mizanai-240502019.streamlit.app/) — giriş gerektirmez; her ziyaretçi sentetik veriyle kendi
+  geçici veritabanında başlar. · **Video (≤2 dk 30 sn):** _<link>_
 - **Teslim belgeleri:** [TESLIM.md](TESLIM.md) · [Kullanım senaryosu](docs/kullanim_senaryosu.md) · [Model kartı](docs/model_karti.md) · [Ajan kuralları](AGENTS.md)
 - Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026 — final projesi
 
@@ -269,8 +270,12 @@ gerçek hatalardır; hiçbiri ilk denemede çalışmadı:
 yüzden tasarlandı.
 
 ## Yol haritası / bilinen eksikler
-- Streamlit Community Cloud'da SQLite dosyası kalıcı değildir (yeniden başlatmada sıfırlanır) → Supabase Postgres.
-- Kullanıcı hesabı yok: tüm ziyaretçiler aynı veritabanını görür (demo için kabul edildi).
+- Canlı demo Streamlit Community Cloud'da `MIZAN_HERKESE_ACIK=1` ile çalışır: her tarayıcı oturumu kendi
+  geçici SQLite dosyasını kullanır, ziyaretçiler birbirinin kaydını göremez ve dosyalar 24 saatte silinir.
+  Oturum başına 15 model sorusu sınırı vardır (kota dolunca kural tabanlı mod). Kalıcı ve çok kullanıcılı
+  kullanım için hesap sistemi + yönetilen veritabanı (ör. Supabase Postgres) gerekir.
+- Ücretsiz Streamlit Cloud uygulaması bir süre ziyaret edilmezse uykuya geçer; ilk açılış birkaç saniye
+  ile bir dakika arası sürebilir.
 - CSV/banka ekstresi **içe aktarma** yok (dışa aktarma JSON olarak var); tahmin ve bütçe planlama kapsam dışı.
 - Düzenli kayıtlarda tutar güncelleme yok (zam gelen maaş için şablonu silip yeniden tanımlamak gerekir).
 - Hakem model kalibrasyonu yapılmadı (eval kontrolleri deterministik).
