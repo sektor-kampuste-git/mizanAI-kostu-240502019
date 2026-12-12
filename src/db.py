@@ -15,6 +15,7 @@ import os
 import random
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Iterator
@@ -62,8 +63,22 @@ KOLONLAR: list[str] = ["id", "tarih", "tur", "kategori", "tutar", "aciklama"]
 DUZENLI_KOLONLAR: list[str] = ["id", "ad", "tur", "kategori", "tutar", "ayin_gunu", "baslangic", "bitis", "aktif"]
 
 
+# Herkese açık demoda her tarayıcı oturumu kendi dosyasını kullanır (app.py ayarlar). ContextVar,
+# Streamlit'in her oturumu ayrı iş parçacığında çalıştırmasıyla uyumludur: bir oturumun yolu
+# diğerine sızmaz. Ayarlanmamışsa (yerel kullanım, testler) eski davranış geçerlidir.
+_OTURUM_YOLU: ContextVar[Path | None] = ContextVar("mizan_oturum_db", default=None)
+
+
+def oturum_yolu_ayarla(yol: Path | str | None) -> None:
+    """Bu oturum/iş parçacığı için veritabanı dosyasını sabitler (None → ortam değişkeni)."""
+    _OTURUM_YOLU.set(Path(yol) if yol else None)
+
+
 def db_yolu() -> Path:
-    """Veritabanı dosyasının yolunu ortam değişkeninden (yoksa varsayılandan) döndürür."""
+    """Veritabanı yolu: önce oturuma özel yol, yoksa `MIZAN_DB_PATH`, yoksa varsayılan."""
+    oturum = _OTURUM_YOLU.get()
+    if oturum is not None:
+        return oturum
     return Path(os.getenv("MIZAN_DB_PATH", str(VARSAYILAN_DB)))
 
 

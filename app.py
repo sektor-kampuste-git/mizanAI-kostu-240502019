@@ -15,7 +15,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import tempfile
+import time
+import uuid
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -54,6 +59,38 @@ def rozet(metin: str, sinif: str) -> str:
     """Küçük renkli etiket (gelir/gider/pasif)."""
     return f'<span class="mz-rozet {sinif}">{metin}</span>'
 
+
+# ----------------------------------------------------------------- herkese açık demo modu
+# MIZAN_HERKESE_ACIK=1 (Streamlit Cloud gizli ayarlarında) → her ziyaretçi kendi geçici veritabanını
+# kullanır; bir kişinin girdiği kayıtları başkası göremez (KVKK md.12, veri güvenliği). Oturum
+# demo verisiyle başlar, sekme kapanınca dosya sahipsiz kalır ve 24 saat sonra silinir.
+HERKESE_ACIK = os.getenv("MIZAN_HERKESE_ACIK", "").strip() == "1"
+OTURUM_SORU_LIMITI = int(os.getenv("MIZAN_OTURUM_SORU_LIMITI", "15"))
+_DEMO_KLASORU = Path(tempfile.gettempdir()) / "mizanai_oturumlar"
+
+
+def _eski_oturumlari_temizle(azami_yas_sn: int = 24 * 3600) -> None:
+    """Sahipsiz kalan oturum dosyalarını siler (yalnızca herkese açık modda çağrılır)."""
+    sinir = time.time() - azami_yas_sn
+    for f in _DEMO_KLASORU.glob("mizan_*.db"):
+        try:
+            if f.stat().st_mtime < sinir:
+                f.unlink()
+        except OSError:
+            pass
+
+
+if HERKESE_ACIK:
+    if "db_yolu" not in st.session_state:
+        _DEMO_KLASORU.mkdir(parents=True, exist_ok=True)
+        _eski_oturumlari_temizle()
+        st.session_state["db_yolu"] = str(_DEMO_KLASORU / f"mizan_{uuid.uuid4().hex}.db")
+        db.oturum_yolu_ayarla(st.session_state["db_yolu"])
+        db.demo_verisi_yukle(bitis=date.today())
+    db.oturum_yolu_ayarla(st.session_state["db_yolu"])
+    st.info("**Herkese açık demo.** Sentetik verilerle başlar; eklediğiniz kayıtlar yalnızca bu tarayıcı "
+            "oturumunda tutulur, başka ziyaretçiler göremez ve 24 saat içinde silinir. "
+            "Lütfen gerçek kişisel veya finansal bilgi girmeyin.", icon="🔒")
 
 # ----------------------------------------------------------------- veri ve otomatik işleme
 bugun = date.today()
@@ -368,9 +405,15 @@ with sek_sor:
         if col.button(ornek, use_container_width=True):
             st.session_state["soru"] = ornek
     soru = st.text_input("Sorunuz", key="soru", placeholder="ör. Bu ay geçen aydan kaç lira fazla harcadım?")
+    sorulan = st.session_state.get("soru_sayisi", 0)
+    limit_doldu = HERKESE_ACIK and sorulan >= OTURUM_SORU_LIMITI
+    if HERKESE_ACIK:
+        st.caption(f"Demo kotası: bu oturumda {OTURUM_SORU_LIMITI - sorulan if not limit_doldu else 0} "
+                   f"model sorusu hakkınız kaldı; dolunca cevaplar kural tabanlı modla verilir.")
     if st.button("Sor", type="primary") and soru.strip():
+        st.session_state["soru_sayisi"] = sorulan + 1
         with st.spinner("Hesaplanıyor…"):
-            if llm_hazir_mi():
+            if llm_hazir_mi() and not limit_doldu:
                 ayar = ayarlari_oku()
                 butce = Butce(girdi_fiyat=ayar.girdi_fiyat, cikti_fiyat=ayar.cikti_fiyat)
                 cevap = asyncio.run(analiz_et(soru, df, istemci_olustur(ayar), ayar.model, butce, bugun))
@@ -388,10 +431,15 @@ with sek_sor:
 
 # ----------------------------------------------------------------- 5) gizlilik ve veri (KVKK)
 with sek_gizlilik:
+    SAKLAMA_YERI = ("bu tarayıcı oturumuna özel geçici bir SQLite dosyasında tutulur; diğer ziyaretçiler "
+                    "göremez" if HERKESE_ACIK else
+                    "ortamdaki yerel bir SQLite dosyasında (`data/mizan.db`) tutulur")
+    SAKLAMA_SURESI = ("Herkese açık demoda oturum dosyası en geç 24 saat içinde otomatik silinir."
+                      if HERKESE_ACIK else "Veriler siz silene kadar saklanır; otomatik bir süre uygulanmaz.")
     st.subheader("Aydınlatma metni")
-    st.markdown("""
+    st.markdown(f"""
 **Veri sorumlusu.** Bu uygulama bir ders projesi prototipidir; verileriniz yalnızca uygulamanın çalıştığı
-ortamdaki yerel bir SQLite dosyasında (`data/mizan.db`) tutulur, üçüncü taraflara satılmaz veya aktarılmaz.
+{SAKLAMA_YERI}, üçüncü taraflara satılmaz veya aktarılmaz.
 
 **İşlenen veriler.** Girdiğiniz işlem tarihi, türü, kategorisi, tutarı ve serbest metin açıklaması ile
 düzenli kayıt şablonları. Hesap açılmadığı için ad, e-posta, telefon gibi kimlik verisi *istenmez*.
@@ -404,8 +452,7 @@ Maskeleme yalnızca veritabanını değil, dil modeline giden metni ve izleri de
 (Google, OpenRouter, Groq) sunucularına gider. Sağlayıcı yurt dışındaysa bu bir yurt dışı aktarımdır;
 maskeleme bu nedenle model çağrısından **önce** uygulanır. Yerel Ollama seçilirse hiçbir veri dışarı çıkmaz.
 
-**Saklama süresi.** Veriler siz silene kadar saklanır; otomatik bir süre uygulanmaz. Bu sekmeden
-istediğiniz an tamamını silebilirsiniz.
+**Saklama süresi.** {SAKLAMA_SURESI} Bu sekmeden istediğiniz an tamamını silebilirsiniz.
 
 **Haklarınız (KVKK md. 11).** Verilerinize erişme, düzeltme, silme ve makine okunur biçimde alma
 haklarınızı aşağıdaki düğmelerle doğrudan kullanabilirsiniz. Düzeltme için ilgili kaydı silip yeniden
