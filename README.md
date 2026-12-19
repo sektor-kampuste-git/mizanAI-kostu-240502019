@@ -1,5 +1,7 @@
 # MizanAI — Türkçe harcama analizi ve karar destek
 
+[![CI](https://github.com/sektor-kampuste-git/mizanAI-kostu-240502019/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sektor-kampuste-git/mizanAI-kostu-240502019/actions/workflows/ci.yml)
+
 Günlük gelir/giderlerinizi kaydedin, sonra Türkçe sorun: **"Bu ay geçen aydan kaç lira fazla harcadım?"**
 MizanAI farkı deterministik Python/Pandas araçlarıyla hesaplar, grafiğini çizer ve dil modeliyle Türkçe açıklar.
 
@@ -31,7 +33,7 @@ ayla kıyaslamak yerine geçen ayın aynı günleriyle de karşılaştırır.
 ```
 | Dosya | Rol |
 |---|---|
-| `src/schemas.py` | `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; 10 doğrulayıcı |
+| `src/schemas.py` | `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; 14 doğrulayıcı |
 | `src/tools.py` | `get_month_comparison`, `get_monthly_category_total`, `get_spending_breakdown`, `get_top_anomalies`, `get_cashflow_summary` + `sayilari_dogrula` |
 | `src/db.py` | SQLite şeması ve sürüm geçişi, ekleme/silme, **düzenli kayıt şablonları ve otomatik işleme**, KVKK dışa aktarma, seed'li sentetik demo verisi |
 | `src/agent.py` | Bütçeli araç döngüsü, yedek (deterministik) cevap, çevrimdışı mod |
@@ -216,24 +218,33 @@ biri için sonradan bir regresyon testi yazıldı.
 Ajan her adımdan önce bütçeyi kontrol eder (`src/agent.py::Butce`): istek başına en fazla 4 adım, $0,005,
 20.000 token ve 60 saniye. Aşılırsa durur ve elindeki araç sonucunu deterministik şablonla özetler.
 
-**Ölçüm** (30 vakalık eval koşusu, 2026-11-29, `gemini-3.5-flash-lite`, fiyat varsayımı 0,10 / 0,40 $ per 1M token):
+**Ölçüm** (35 vakalık LLM eval koşusu, 2026-12-10, `gemini-3.5-flash-lite`, fiyat varsayımı 0,10 / 0,40 $ per 1M token;
+ham veri `evals/sonuclar/2026-12-10_llm.json`):
 
 | Birim | Değer |
 |---|---|
-| Soru başına ortalama | **$0,000266** (tipik soru 2 model adımı, ~2.400 token — araç şemaları dahil) |
-| 30 soruluk koşunun tamamı | $0,008 |
-| 1.000 kullanıcı × ayda 30 soru = 30.000 soru | **≈ $8/ay** |
+| Soru başına ortalama (35 vakanın tümü) | **$0,000264** |
+| Modele giden soru başına (27 vaka) | $0,000343 · ortalama ~2.900 token (1.300–4.000), tipik 2 model adımı, araç şemaları dahil |
+| 35 soruluk koşunun tamamı | $0,0093 |
+| 1.000 kullanıcı × ayda 30 soru = 30.000 soru | **≈ $8/ay** (her soru modele gitse ≈ $10) |
 | Aynı yük, Gemini ücretsiz katmanı | **$0** (kota sınırları içinde) |
 
-Kaldıraçlar: kapsam dışı ve injection sorular LLM'e hiç gitmez (0 token — 30 vakanın 4'ü böyle);
+İlk ölçüm (2026-11-29, 30 vaka) $0,000266/soru idi.
+
+Kaldıraçlar: kapsam dışı ve injection sorular LLM'e hiç gitmez (0 token — 35 vakanın 8'i böyle);
 `max_tokens=600`; araç sonuçları boşluksuz JSON; son adımda `tool_choice="none"` ile araç şemaları kapatılır;
 ücretsiz katman yetmezse `.env`'de tek satır değiştirilerek daha ucuz bir kademeye geçilir.
 Model kademesi gerekçesi: iş, araç sonucundaki hazır sayıları Türkçe cümleye dökmek — muhakeme değil — bu yüzden
-en küçük "flash-lite" kademesi yeterli; 30 vakalık eval bunu doğruluyor (standart vakaların 15/15'i geçiyor).
+en küçük "flash-lite" kademesi yeterli; 35 vakalık eval bunu doğruluyor (35/35, standart vakaların 15/15'i).
 
 ## Güvenlik ve yönetişim
 - **EU AI Act:** Sınırlı risk (md. 50 şeffaflık yükümlülüğü; arayüzde yapay zeka beyanı). Kredi skorlaması /
   kredi değerliliği değerlendirmesi (Ek III, yüksek risk) **yapılmaz**; bu istekler LLM'e gitmeden reddedilir.
+  *Takvim (Dijital Omnibus sonrası):* yasaklar ve yapay zeka okuryazarlığı 2 Şubat 2025'ten beri geçerli;
+  bizi bağlayan md. 50 şeffaflık yükümlülükleri Omnibus'tan etkilenmedi, **2 Ağustos 2026**'dan beri geçerli;
+  Ek III yüksek risk yükümlülükleri (kredi değerliliği dahil) 2 Ağustos 2026'dan **2 Aralık 2027**'ye, Ek I'deki
+  ürünlere gömülü sistemler 2 Ağustos 2028'e ertelendi. Ertelemeye güvenmiyoruz: kredi değerlendirmesini
+  tarihten bağımsız olarak kapsam dışında tutuyoruz.
 - **KVKK:** Yalnızca sentetik demo verisi; hesap açılmadığı için kimlik verisi istenmez (veri minimizasyonu).
   Açıklama, düzenli kayıt adı ve sorulardaki TCKN, IBAN, kart, telefon, e-posta, ad-soyad kaydedilmeden ve
   modele gönderilmeden maskelenir; izler de maskelenmiş metinle yazılır. Uygulamada ayrı bir **Gizlilik ve

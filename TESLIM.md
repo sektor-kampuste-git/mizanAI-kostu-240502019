@@ -28,8 +28,8 @@
 
 | Beceri | Kullanıldı mı | Kanıt (dosya yolu) | Sayı |
 |---|---|---|---|
-| Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/schemas.py` — `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; `tests/test_schemas.py` | **13 doğrulayıcı** |
-| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `src/client.py`, `.env.example`, `tani.py` duman testi, README maliyet tablosu | **$0,000266/istek**, 2 sağlayıcı (Gemini + OpenRouter) fiilen denendi |
+| Tipli ve doğrulanmış çıktılar (H3) | Evet | `src/schemas.py` — `IslemGirdisi`, `DuzenliKayit`, `HarcamaSiniflandirma`, `FinansalAnalizCevabi`; `tests/test_schemas.py` | **14 doğrulayıcı** |
+| Sağlayıcıdan bağımsız istemci + maliyet ölçümü (H4) | Evet | `src/client.py`, `.env.example`, `tani.py` duman testi, README maliyet tablosu | **$0,000264/istek**, 2 sağlayıcı (Gemini + OpenRouter) fiilen denendi |
 | RAG + hibrit arama + değerlendirme (H5) | Hayır | — | Derlem gerektiren bir problem değil; §3 yerine araç yolu seçildi (ödev "RAG **veya** araçlar" diyor) |
 | Spec + AGENTS.md ile ajan destekli geliştirme (H6) | Evet | `AGENTS.md`, commit geçmişi (spec → test → kod), `tests/` | **138 test**, hepsi ağsız |
 | Araç çağıran ajan + bütçe / MCP (H7) | Evet | `src/tools.py`, `src/agent.py::Butce`, iz dosyası (`MIZAN_IZ_DOSYASI`) | **5 araç**; bütçe: 4 adım · $0,005 · 20.000 token · 60 sn |
@@ -69,7 +69,7 @@
 
 ## Maliyet
 
-- **İstek başına: $0,000266** (ölçüm: 2026-11-29, `gemini-3.5-flash-lite`, ~2.400 token / 2 model adımı)
+- **İstek başına: $0,000264** (ölçüm: 2026-12-10, 35 vaka, `gemini-3.5-flash-lite`; modele giden sorularda $0,000343, ~2.900 token / tipik 2 model adımı)
 - **Aylık tahmin (1.000 istek/gün = 30.000 istek/ay): ≈ $8** — Gemini ücretsiz katmanında $0
 - **Kullanılan kaldıraçlar:** kapsam dışı ve injection sorular modele hiç gitmez (0 token, 35 vakanın
   7'si böyle) · `max_tokens=600` · araç sonuçları boşluksuz JSON · son adımda `tool_choice="none"` ile
@@ -83,6 +83,8 @@
 - **EU AI Act risk sınıfı: Sınırlı risk** (md. 50 şeffaflık). Gerekçe: sistem öneri üretir, hiçbir
   kararı uygulamaz. Ek III'teki **kredi değerliliği değerlendirmesi bilinçli olarak kapsam dışıdır**
   ve kural tabanlı filtreyle, modele gitmeden reddedilir. Arayüzde yapay zeka beyanı var.
+  Omnibus sonrası takvim: md. 50 yükümlülükleri 2 Ağustos 2026'dan beri geçerli (Omnibus değiştirmedi);
+  Ek III yüksek risk yükümlülükleri 2 Aralık 2027'ye ertelendi.
 - **İnsan onayı noktası:** Sistem bir işlem yapmadığı için onay bir eylemi serbest bırakmaz; yerine
   **güven işareti** vardır. Güven < 0,65 · araç sonucunda olmayan sayı · JSON dışı model cevabı ·
   bütçe aşımı · doğrulama hatası → `needs_review=True`, arayüzde ⚠️ ve karşılaştırma uyarısı.
