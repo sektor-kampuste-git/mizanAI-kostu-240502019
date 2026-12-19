@@ -4,7 +4,7 @@ Günlük gelir/giderlerinizi kaydedin, sonra Türkçe sorun: **"Bu ay geçen ayd
 MizanAI farkı deterministik Python/Pandas araçlarıyla hesaplar, grafiğini çizer ve dil modeliyle Türkçe açıklar.
 
 - **Canlı demo:** [mizanai-240502019.streamlit.app](https://mizanai-240502019.streamlit.app/) — giriş gerektirmez; her ziyaretçi sentetik veriyle kendi
-  geçici veritabanında başlar. · **Video (≤2 dk 30 sn):** _<link>_
+  geçici veritabanında başlar. · **Demo video (1 dk 45 sn, altyazılı):** [youtu.be/bfSeBKZijDM](https://youtu.be/bfSeBKZijDM)
 - **Teslim belgeleri:** [TESLIM.md](TESLIM.md) · [Kullanım senaryosu](docs/kullanim_senaryosu.md) · [Model kartı](docs/model_karti.md) · [Ajan kuralları](AGENTS.md)
 - Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026 — final projesi
 

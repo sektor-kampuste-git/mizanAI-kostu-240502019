@@ -17,7 +17,8 @@
   açıklatarak cevaplayan bir karar destek uygulaması.
 - **Canlı demo URL:** https://mizanai-240502019.streamlit.app/ (Streamlit Community Cloud; giriş gerektirmez. Herkese açık
   demo modunda her ziyaretçi kendi geçici veritabanını kullanır, kayıtlar başkalarına görünmez.)
-- **Demo video (≤2 dk 30 sn):** _<doldurulacak>_
+- **Demo video (1 dk 45 sn, Türkçe altyazılı):** https://youtu.be/bfSeBKZijDM — canlı sitede gerçek Gemini cevaplarıyla çekildi
+  (problem → demo → eval ve maliyet → sınırlar).
 - **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)
 - **Yerel kurulum:** `pip install -r requirements.txt` → `cp .env.example .env` (anahtar yazın) →
