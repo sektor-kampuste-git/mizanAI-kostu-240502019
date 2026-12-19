@@ -1,6 +1,6 @@
 # MizanAI — Final projesi teslimi
 
-> Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026
+> Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026  
 > Repo: https://github.com/sektor-kampuste-git/mizanAI-kostu-240502019
 
 ## Takım
@@ -128,7 +128,7 @@
 2. **Kalıcı depolama yok.** Streamlit Community Cloud'un dosya sistemi kalıcı değil; yeniden
    başlatmada SQLite sıfırlanır. Şema bir Postgres'e (ör. Supabase ücretsiz katmanı) taşınırsa
    `src/db.py` dışındaki kod değişmez.
-3. **Çok kullanıcılı kullanıma uygun değil.** Kimlik doğrulama yok, tek veritabanı var; tüm
-   ziyaretçiler aynı veriyi görür. Gerçek kullanım için hesap sistemi ve satır düzeyinde
-   yetkilendirme gerekir.
+3. **Gerçek çok kullanıcılı kullanıma hazır değil.** Kimlik doğrulama yok. Canlı demoda her tarayıcı
+   oturumu kendi geçici veritabanını kullanır (ziyaretçiler birbirinin verisini göremez, dosyalar 24 saatte
+   silinir); ama kalıcı ve kişiye bağlı kullanım için hesap sistemi ve satır düzeyinde yetkilendirme gerekir.
 
