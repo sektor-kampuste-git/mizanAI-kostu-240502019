@@ -103,11 +103,15 @@
 
 - **Araçlar:** Claude (Anthropic) — mimari tartışması, kod yazımı, test ve eval üretimi, hata ayıklama.
   Ders reposundaki `week7/ajan_dongusu.py` ve `week8/` güvenlik/eval örnekleri referans alındı;
-  ROI hesabı `week9/roi_hesapla.py` ile yapıldı.
+  ROI hesabı `week9/roi_hesapla.py` ile yapıldı. Demo videosu da ajanın canlı sitede tarayıcı
+  otomasyonuyla (Playwright) çektiği ve Türkçe altyazılarla kurguladığı bir çalışmadır; bu PDF'i de
+  ajan TESLIM.md'den üretti.
 - **Ajanın yazdığı / benim yazdığım:** `src/` modüllerinin, testlerin ve eval koşucusunun ilk
   sürümlerini ajan yazdı. Problem seçimi, kapsam kararları (yatırım tavsiyesinin **dışarıda**
   bırakılması dahil), eval vakalarının seçimi, sağlayıcı kurulumu, gerçek veriyle deneme ve hangi
   hatanın önce düzeltileceği bana ait. Arayüzdeki birçok kusur benim ekran kontrollerimde çıktı.
+  Streamlit Cloud kurulumu, gizli anahtarlar ve paylaşım ayarı benim; anahtarlar ajana hiç
+  gösterilmedi. Videonun akışını ve sessiz/altyazılı anlatımı ben seçtim, videoyu ben yükledim.
 - **Ajanın en az bir hatası ve düzeltmem:** README'deki 19 maddenin tamamı ajanın yazdığı koddaki
   gerçek hatalardır; hiçbiri ilk denemede çalışmadı. Üç örnek:
   1. **Yanlış teşhis.** Gemini 400 hatasında ajan sebebi "boş `content` alanı" diye tahmin etti.
@@ -119,6 +123,9 @@
   3. **Gerçek veriyle çıkan hata.** Kendi kayıtlarımla denerken doğru cevapların ⚠️ ile
      işaretlendiğini fark ettim; sebep sayı doğrulayıcısının İngilizce biçimi tanımamasıydı.
      Demo verisiyle hiç görünmüyordu.
+  4. **Yalnızca yayında görünen hata.** Streamlit Cloud UTC'de çalıştığı için başlık saati 3 saat
+     geri görünüyordu ve gece girilen kayıtlar "ileri tarih" sayılabiliyordu. Testlerin hiçbiri
+     yakalamadı; canlıdaki ilk ekran görüntüsünde fark ettim (`src/zaman.py` ile düzeltildi).
 
 ## Bilinen eksikler ve sonraki adım
 

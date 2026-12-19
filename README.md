@@ -255,6 +255,13 @@ ayrımı, araç şemaları, bütçe sınırları), `src/` modülleri, testler ve
 seçimi, sağlayıcı kurulumu ve hata ayıklama kararları bana ait. Ders reposundaki `week7/ajan_dongusu.py` ve
 `week8/` eval/güvenlik örnekleri referans alındı.
 
+**Yayın ve teslim:** Streamlit Community Cloud kurulumunu, gizli anahtarların girilmesini ve uygulamanın
+paylaşım ayarını ben yaptım; anahtarlar ajana hiç gösterilmedi. Herkese açık demo modunu (her ziyaretçiye ayrı
+geçici veritabanı, oturum başına soru limiti) ve saat dilimi düzeltmesini ajan yazdı, ben canlıda denedim.
+Demo videosunu ajan canlı sitede tarayıcı otomasyonuyla (Playwright) çekip Türkçe altyazılarla kurguladı;
+akışı ve sessiz/altyazılı anlatımı ben seçtim, videoyu ben yükledim. TESLIM.pdf de ajanın TESLIM.md'den
+ürettiği çıktıdır.
+
 **Ajanın hataları ve düzeltmeler:** "Ne bozuldu" bölümündeki **19 maddenin hepsi**, yapay zekânın yazdığı koddaki
 gerçek hatalardır; hiçbiri ilk denemede çalışmadı:
 - 1-4. maddeler eval koşuları ve sahte LLM sunucusuyla yakalandı.
@@ -264,6 +271,12 @@ gerçek hatalardır; hiçbiri ilk denemede çalışmadı:
 - 6. madde, ölçümün kendisinin bozuk olduğu bir durumdu: 19/30'luk sonuç kalite sorunu sanılıyordu, oysa 11 vaka
   kota hatası almıştı. Koşucu artık bunu ayrı raporluyor.
 - 7. madde, benim koyduğum bir doğrulama kuralının (`gerekce_somut`) sohbet cevaplarında ters tepmesiydi.
+- 19. madde (yayında saatin 3 saat geri olması) testlerin hiçbirinde görünmedi; canlıdaki ilk ekran
+  görüntüsünde ben fark ettim.
+- Kod dışı bir hata da yayında çıktı: ilk kurulumda uygulama yalnızca giriş yapmış hesaplara açıktı (private
+  repodan yayınlanan Streamlit uygulamaları varsayılan olarak gizli). Kendi hesabımla açtığım için fark
+  etmemiştim; ajan videoyu çekerken giriş yapmamış bir tarayıcıda "erişim yok" ekranını görünce ortaya çıktı
+  ve paylaşım ayarı herkese açık yapıldı. Ders: canlı adres her zaman gizli pencereden denenmeli.
 
 **Değerlendirme:** Yapay zekâ üretken ama doğrulanmadan güvenilmez. Bu projede her sayıyı deterministik Python'un
 üretmesi, modelin yalnızca yorumlaması ve cevaptaki sayıların araç sonuçlarıyla karşılaştırılması tam olarak bu
