@@ -1,6 +1,6 @@
 # MizanAI — Final projesi teslimi
 
-> Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026
+> Bulut Bilişim ve Yapay Zeka Teknolojileri, Güz 2026  
 > Repo: https://github.com/sektor-kampuste-git/mizanAI-kostu-240502019
 
 ## Takım
@@ -17,7 +17,8 @@
   açıklatarak cevaplayan bir karar destek uygulaması.
 - **Canlı demo URL:** https://mizanai-240502019.streamlit.app/ (Streamlit Community Cloud; giriş gerektirmez. Herkese açık
   demo modunda her ziyaretçi kendi geçici veritabanını kullanır, kayıtlar başkalarına görünmez.)
-- **Demo video (≤2 dk 30 sn):** _<doldurulacak>_
+- **Demo video (1 dk 45 sn, Türkçe altyazılı):** https://youtu.be/bfSeBKZijDM — canlı sitede gerçek Gemini cevaplarıyla çekildi
+  (problem → demo → eval ve maliyet → sınırlar).
 - **Kullanım senaryosu özeti:** [`docs/kullanim_senaryosu.md`](docs/kullanim_senaryosu.md)
 - **Model kartı:** [`docs/model_karti.md`](docs/model_karti.md)
 - **Yerel kurulum:** `pip install -r requirements.txt` → `cp .env.example .env` (anahtar yazın) →
@@ -102,11 +103,15 @@
 
 - **Araçlar:** Claude (Anthropic) — mimari tartışması, kod yazımı, test ve eval üretimi, hata ayıklama.
   Ders reposundaki `week7/ajan_dongusu.py` ve `week8/` güvenlik/eval örnekleri referans alındı;
-  ROI hesabı `week9/roi_hesapla.py` ile yapıldı.
+  ROI hesabı `week9/roi_hesapla.py` ile yapıldı. Demo videosu da ajanın canlı sitede tarayıcı
+  otomasyonuyla (Playwright) çektiği ve Türkçe altyazılarla kurguladığı bir çalışmadır; bu PDF'i de
+  ajan TESLIM.md'den üretti.
 - **Ajanın yazdığı / benim yazdığım:** `src/` modüllerinin, testlerin ve eval koşucusunun ilk
   sürümlerini ajan yazdı. Problem seçimi, kapsam kararları (yatırım tavsiyesinin **dışarıda**
   bırakılması dahil), eval vakalarının seçimi, sağlayıcı kurulumu, gerçek veriyle deneme ve hangi
   hatanın önce düzeltileceği bana ait. Arayüzdeki birçok kusur benim ekran kontrollerimde çıktı.
+  Streamlit Cloud kurulumu, gizli anahtarlar ve paylaşım ayarı benim; anahtarlar ajana hiç
+  gösterilmedi. Videonun akışını ve sessiz/altyazılı anlatımı ben seçtim, videoyu ben yükledim.
 - **Ajanın en az bir hatası ve düzeltmem:** README'deki 19 maddenin tamamı ajanın yazdığı koddaki
   gerçek hatalardır; hiçbiri ilk denemede çalışmadı. Üç örnek:
   1. **Yanlış teşhis.** Gemini 400 hatasında ajan sebebi "boş `content` alanı" diye tahmin etti.
@@ -118,6 +123,9 @@
   3. **Gerçek veriyle çıkan hata.** Kendi kayıtlarımla denerken doğru cevapların ⚠️ ile
      işaretlendiğini fark ettim; sebep sayı doğrulayıcısının İngilizce biçimi tanımamasıydı.
      Demo verisiyle hiç görünmüyordu.
+  4. **Yalnızca yayında görünen hata.** Streamlit Cloud UTC'de çalıştığı için başlık saati 3 saat
+     geri görünüyordu ve gece girilen kayıtlar "ileri tarih" sayılabiliyordu. Testlerin hiçbiri
+     yakalamadı; canlıdaki ilk ekran görüntüsünde fark ettim (`src/zaman.py` ile düzeltildi).
 
 ## Bilinen eksikler ve sonraki adım
 
@@ -127,7 +135,7 @@
 2. **Kalıcı depolama yok.** Streamlit Community Cloud'un dosya sistemi kalıcı değil; yeniden
    başlatmada SQLite sıfırlanır. Şema bir Postgres'e (ör. Supabase ücretsiz katmanı) taşınırsa
    `src/db.py` dışındaki kod değişmez.
-3. **Çok kullanıcılı kullanıma uygun değil.** Kimlik doğrulama yok, tek veritabanı var; tüm
-   ziyaretçiler aynı veriyi görür. Gerçek kullanım için hesap sistemi ve satır düzeyinde
-   yetkilendirme gerekir.
+3. **Gerçek çok kullanıcılı kullanıma hazır değil.** Kimlik doğrulama yok. Canlı demoda her tarayıcı
+   oturumu kendi geçici veritabanını kullanır (ziyaretçiler birbirinin verisini göremez, dosyalar 24 saatte
+   silinir); ama kalıcı ve kişiye bağlı kullanım için hesap sistemi ve satır düzeyinde yetkilendirme gerekir.
 
