@@ -37,7 +37,7 @@ olmayan bir sayı varsa cevap insan incelemesine düşer.
 
 **Çıktı tipli mi:** Evet, Pydantic. `FinansalAnalizCevabi` (ozet, gerekce, dayanak_araclar, guven_skoru,
 needs_review, uyarilar, arac_kayitlari, grafik_verisi, durma_sebebi) ve `HarcamaSiniflandirma`
-(kategori, tutar, guven_skoru, gerekce, needs_review). Toplam **13 doğrulayıcı**.
+(kategori, tutar, guven_skoru, gerekce, needs_review). Dört modelde toplam **14 doğrulayıcı**.
 
 ## 3. Veri
 
@@ -80,7 +80,7 @@ OpenRouter'da fiilen çalıştırıldı (2026-11-29). Model bir günde değişeb
 Senaryo dosyası `docs/roi_senaryo.json`, hesap ders reposundaki `week9/roi_hesapla.py` ile yapıldı.
 
 **Ölçülmüş birim maliyet** (2026-11-29, 30 vakalık eval koşusu, `gemini-3.5-flash-lite`):
-**soru başına $0,000266** (tipik soru 2 model adımı, ~2.400 token — araç şemaları dahil).
+**soru başına $0,000264** (2026-12-10, 35 vaka; modele giden sorularda $0,000343, ~2.900 token — araç şemaları dahil).
 
 **Kullanıcı başına aylık** (hipotetik ölçekten bağımsız, en sağlam gösterge):
 
@@ -143,6 +143,15 @@ sebebi, needs_review ve uyarılar. Arayüzde "Nasıl hesaplandı?" bölümü ayn
 bir öneri sunar ama hiçbir kararı kendisi uygulamaz. Ek III'teki yüksek riskli kullanımlardan **kredi
 değerliliği değerlendirmesi açıkça kapsam dışıdır** ve kural tabanlı filtreyle, modele gitmeden reddedilir.
 Arayüzde yapay zeka kullanıldığı beyan edilir.
+
+| Tarih | Ne geçerli oldu (Dijital Omnibus sonrası) | MizanAI için anlamı |
+|---|---|---|
+| 2 Şubat 2025 | Yasaklı uygulamalar (md. 5), yapay zeka okuryazarlığı (md. 4) | Yasaklı bir kullanım yok |
+| 2 Ağustos 2026 | md. 50 şeffaflık yükümlülükleri — Omnibus bu tarihi değiştirmedi | **Bizi bağlayan yükümlülük:** arayüzde ve kenar çubuğunda yapay zeka beyanı |
+| 2 Aralık 2027 | Ek III yüksek riskli sistemler (önceden 2 Ağustos 2026) — kredi değerliliği değerlendirmesi dahil | Kapsam dışı; erteleme olsa da kredi istekleri filtrede reddediliyor |
+| 2 Ağustos 2028 | Ek I mevzuatına tabi ürünlere gömülü yüksek riskli sistemler | İlgisiz |
+
+Omnibus üzerinde Mayıs 2026'da siyasi uzlaşma sağlandı, AB Konseyi Temmuz 2026'da son onayı verdi.
 
 **KVKK:**
 - *İşleme amacı:* Kullanıcının kendi finansal kayıtlarını özetlemek.

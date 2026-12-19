@@ -24,7 +24,7 @@ Python/Pandas ile hesaplayıp** dil modeline yalnızca açıklatarak cevaplayan 
    Yeni bir serbest metin alanı eklerseniz maskelemeyi de ekleyin.
 7. **Bütçe:** istek başına 4 adım · $0,005 · 20.000 token · 60 saniye. Her adımdan önce denetlenir.
 8. **Arayüzde `unsafe_allow_html=True` kullanan her yere giden kullanıcı metni `arayuz.kacis()`'ten
-   geçer.** Tek veritabanı paylaşıldığı için kaçışsız metin kalıcı XSS demektir.
+   geçer.** Yerel kurulumda tek veritabanı paylaşılır; kaçışsız metin orada kalıcı XSS demektir.
 
 ## Katman ayrımı
 
@@ -62,7 +62,7 @@ streamlit run app.py
   veritabanı `tmp_path` kullanır. CI'da API anahtarı yoktur.
 - **Eval setini küçültmeyin.** Yeni bir güvenlik açığı bulursanız saldırıyı `evals/evaller.json`'a
   kalıcı vaka olarak ekleyin; eşik (`--esik`) ancak vaka sayısı arttığında yükselir.
-- **Arayüzü ekran görüntüsüyle kontrol edin.** Projedeki 14 hatanın beşi yalnızca ekrana bakarken
+- **Arayüzü ekran görüntüsüyle kontrol edin.** Projedeki 19 hatanın altısı yalnızca ekrana bakarken
   çıktı; testlerden geçerken görünmüyorlardı.
 - **Türkçe yazın.** Kod yorumları, docstring'ler, commit mesajları ve kullanıcıya görünen her metin
   Türkçe. Commit mesajlarında Türkçe karakter kullanmayın (araç uyumluluğu).
