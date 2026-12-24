@@ -7,7 +7,7 @@
 
 | Ad Soyad | Üniversite / No | GitHub | Sorumluluk |
 |---|---|---|---|
-| Mustafa Emirhan Turhan | Kocaeli Üniversitesi / 240502019 | [@EmirT41](https://github.com/EmirT41) | Tek kişilik takım: ürün, mimari, eval, güvenlik, doküman |
+| Mustafa Emirhan Turhan | Kocaeli Sağlık ve Teknoloji Üniversitesi / 240502019 | [@EmirT41](https://github.com/EmirT41) | Tek kişilik takım: ürün, mimari, eval, güvenlik, doküman |
 
 ## Proje
 
