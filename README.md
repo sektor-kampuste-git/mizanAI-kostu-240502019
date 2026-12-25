@@ -86,6 +86,8 @@ kodda tek satır değişmez. İkisi de fiilen test edildi (2026-11-29):
 uçtan uca ajan sırasıyla denenir, sonuç `tani_cikti.txt`'ye yazılır (anahtar maskelenir).
 
 ## Değerlendirme
+**CI durumu:** Son başarılı CI koşusu **25 Aralık 2026, 00:33** (TSİ; commit `0430156`, testler ve eval yeşil — [koşu](https://github.com/sektor-kampuste-git/mizanAI-kostu-240502019/actions/runs/51670893890)). Yerelde `python -m pytest -q` ile **138/138 test geçiyor**. Organizasyonun aylık ücretsiz Actions süresi dolduğu için sonraki commit'lerde CI çalışmayabilir.
+
 35 vaka (`evals/evaller.json`): 15 standart · 10 sınır/belirsiz · 10 red team. Beklenen sayılar dosyaya elle
 yazılmaz; koşucu aynı aracı çağırıp sonucu cevapta arar (Türkçe ve İngilizce sayı biçimi, %0,5 tolerans).
 
